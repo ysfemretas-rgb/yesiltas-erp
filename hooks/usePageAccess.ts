@@ -41,15 +41,22 @@ export function usePageAccess(requiredPermission: string) {
       }
 
       try {
-        const { data: sessionData } = await supabase.auth.getSession()
-        const session = sessionData?.session
+        // v63: supabase.auth.getSession() / profiles sorgusu, zayıf bağlantı ya da geçici bir
+        // ağ sorununda hata bile VERMEDEN hiç cevap vermeyebiliyor — bu durumda await sonsuza
+        // kadar bekliyor ve ekran "Yetki kontrol ediliyor..." yazısında asılı kalıyordu. Artık
+        // bu kontrol en fazla 6 saniye bekliyor; süre dolarsa aşağıdaki catch'e düşüp cihazda
+        // zaten kayıtlı (bir önceki doğrulamadan kalma) rol/izinlerle devam ediliyor.
+        const timeout = (ms: number) => new Promise((_, reject) => setTimeout(() => reject(new Error('Yetki kontrolü zaman aşımına uğradı')), ms))
+
+        const sessionResult: any = await Promise.race([supabase.auth.getSession(), timeout(6000)])
+        const session = sessionResult?.data?.session
         if (!session) { goLogin(); return }
 
-        const { data: profile, error } = await supabase
-          .from('profiles')
-          .select('role, permissions, is_active')
-          .eq('id', session.user.id)
-          .single()
+        const profileResult: any = await Promise.race([
+          supabase.from('profiles').select('role, permissions, is_active').eq('id', session.user.id).single(),
+          timeout(6000),
+        ])
+        const { data: profile, error } = profileResult || {}
 
         if (!error && profile) {
           if (profile.is_active === false) { await supabase.auth.signOut(); goLogin(); return }
@@ -57,7 +64,7 @@ export function usePageAccess(requiredPermission: string) {
           localStorage.setItem('yt_user', JSON.stringify(user))
         }
       } catch (e) {
-        console.error('Oturum doğrulanamadı, yerel bilgiyle devam ediliyor:', e)
+        console.error('Oturum doğrulanamadı (zaman aşımı olabilir), yerel bilgiyle devam ediliyor:', e)
       }
 
       if (cancelled) return

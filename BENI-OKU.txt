@@ -1,4 +1,4 @@
-YEŞİLTAŞ ERP — v62 YAMA PAKETİ (yeni özellik: iade sonucu takibi)
+YEŞİLTAŞ ERP — v63 YAMA PAKETİ (küçük düzeltme)
 ================================
 
 Bu pakette SADECE değişen dosyalar var. GitHub'a sürükle-bırakla yüklerken
@@ -6,9 +6,7 @@ klasör yapısını BOZMADAN, aynı isimlerle üzerine yazın. Yeni SQL YOK.
 
 DEĞİŞEN DOSYALAR:
 - DUZELTMELER.md
-- app/dashboard/inventory/page.tsx
-- lib/inventoryRemoved.ts
-- lib/suppliers.ts
+- hooks/usePageAccess.ts
 - lib/version.ts
 - public/version.json
 
@@ -16,71 +14,26 @@ DEĞİŞEN DOSYALAR:
 NE DEĞİŞTİ?
 ================================
 
-Siz şunu sormuştunuz: "Ürün iade olmuş fakat parası alındı mı, yoksa
-tedarikçi cariye alacak mı yapıldı, veya o ürünün yerine ürün mü alındı,
-arasında fiyat farkı var mı — bunlar hiçbir yerde yok, mantıklıca
-eklememiz lazım." Ayrıca "ürünü teslim etmeden karışmasın diye önce
-ayırmak istiyorum, sonucunu sonra seçmek istiyorum" diye belirttiniz.
+Gönderdiğiniz ekran görüntüsünde sayfa "Yetki kontrol ediliyor..."
+yazısında takılı kalmıştı. Sebebi: her sayfa açıldığında arka planda
+Supabase'e "bu kullanıcının girişi/rolü güncel mi?" diye bir kontrol
+isteği gidiyor. Normalde bu an içinde bitiyor, ama bağlantı zayıf ya da
+geçici olarak aksıyorsa, bu istek hata bile VERMEDEN hiç cevap
+vermeyebiliyordu — ve kod sonsuza kadar cevabı bekleyip duruyordu.
+Siz tek admin olarak zaten giriş yapmış durumdasınız ve başkası giriş
+yapamıyor, bu yüzden bu kontrolün "iptal edilmesi" değil, sadece
+"asılı kalmaması" gerekiyordu.
 
-Artık Envanter'de bir ürünü "Çıkar" deyip sebep olarak "iade" yazdığınızda
-(iade, İade ettim, vs. — hepsi yakalanır) karşınıza bir pencere çıkıyor
-ve 4 seçenek sunuyor:
-
-1) 💵 Nakit iade alındı
-   Tutar girilir (ürünün alış fiyatından otomatik dolar/euro çevrimli
-   öneriliyor, değiştirebilirsiniz). Kaydettiğinizde bu tutar otomatik
-   olarak KASAYA "Tedarikçi İadesi" geliri olarak işlenir.
-
-2) 📒 Tedarikçi cari alacağına yazıldı
-   Tutar ve tedarikçi adı girilir (ürünün kayıtlı tedarikçisi otomatik
-   doluyor). Bu seçenekte KASAYA HİÇBİR ŞEY YAZILMAZ (gerçekte para
-   elinize geçmedi) — bunun yerine o tedarikçiye olan borcunuz bu kadar
-   azalır. Tedarikçiler sayfasındaki "Tedarikçilerden Alacağımız (Fazla
-   Ödeme)" kartında otomatik görünür.
-
-3) 🔄 Ürün değişimi yapıldı
-   Hiçbir finansal kayıt oluşturmaz (ne kasa ne borç değişir) — çünkü
-   gerçek bir para/borç hareketi yok. Yerine gelen ürünü normal şekilde
-   (Toplu Alış / Yeni Ürün) siz envantere eklersiniz. Fiyat farkı varsa
-   not alanına yazabilirsiniz (örn. "fiyat farkı 200₺, ayrıca ödendi").
-
-4) ➖ Belirtmek istemiyorum / Diğer
-   Hiçbir finansal kayıt oluşturmaz, sadece not düşülür.
-
-Hangi seçeneği işaretlediyseniz, Envanter > Çıkanlar sekmesinde ürünün
-yanında ("💵 Nakit iade alındı (₺1.250)" gibi) görünüyor — böylece hangi
-iadenin parası alınmış, hangisi tedarikçi cari alacağına yazılmış, tek
-bakışta anlaşılıyor.
-
-"iade" DIŞINDAKİ sebepler (hurda, kayıp, hasarlı vb.) eskisi gibi
-çalışmaya devam ediyor — ekstra soru çıkmıyor, direkt Çıkanlar'a taşınıyor.
-
-================================
-SONUCU HEMEN BİLMİYORSANIZ (ürünü karışmasın diye önce ayırmak istiyorsanız)
-================================
-Pencerede "➖ Belirtmek istemiyorum / Diğer"i seçip kaydedin — ürün yine
-Çıkanlar'a taşınır, hiçbir kasa/cari kaydı oluşmaz. Çıkanlar sekmesinde
-o ürünün yanında turuncu bir "⏳ İade sonucu henüz belirtilmedi" uyarısı
-ve bir "📝 İade Sonucu" düğmesi görünür. Sonuç netleşince (para geldi,
-tedarikçi cariye yazdı, ürün değişti vb.) bu düğmeye tıklayıp aynı pencereyi
-tekrar açabilir, sonucu o an girebilirsiniz — kasaya/tedarikçiye yazma
-işlemi O ZAMAN yapılır. Daha önce girilmiş bir sonucu (yanlış tutar vb.)
-düzeltmek isterseniz de aynı düğmeyi kullanın; eğer o iade için kasaya/
-cariye zaten bir kayıt yazılmışsa, düzeltme kaydı İKİNCİ KEZ oluşturmaz
-(sadece Çıkanlar'daki bilgiyi günceller).
+**Düzeltildi:** Bu kontrol artık en fazla 6 saniye bekliyor. Cevap
+gelmezse (yavaş/yarım bağlantı), cihazda zaten kayıtlı olan bir önceki
+giriş bilgisiyle devam ediliyor — ekran takılı kalmıyor, sayfa normal
+şekilde açılıyor. Güvenlik tarafı aynı kalıyor: internet tamamen yoksa
+veya gerçekten giriş yapılmamışsa davranış değişmedi, sadece "yavaş
+cevap veren bağlantı" yüzünden sonsuza kadar bekleme durumu ortadan
+kalktı.
 
 ================================
 YAPMANIZ GEREKEN
 ================================
-Bu dosyaları GitHub'a yükleyin, Vercel deploy etsin ("v62" görününce
-hazır). Yeni SQL çalıştırmanıza GEREK YOK — mevcut tedarikçi ödemeleri
-ve kasa tabloları kullanılıyor.
-
-TEST için: Envanter'de bir ürüne "Çıkar" deyip sebep olarak "iade" yazın
-— pencere açılmalı. Önce "Belirtmek istemiyorum / Diğer"i seçip kaydedin;
-Çıkanlar sekmesinde turuncu "⏳ Sonuç belirtilmedi" uyarısı ve "📝 İade
-Sonucu" düğmesini görmelisiniz. Sonra o düğmeye tıklayıp "Nakit iade
-alındı"yı seçip bir tutar girip kaydedin; Kasa/Finans sayfasında
-"Tedarikçi İadesi" geliri olarak görünmeli. Başka bir üründe "Tedarikçi
-cari alacağına yazıldı"yı deneyip Tedarikçiler sayfasında ilgili
-tedarikçinin "Alacağımız" tutarının arttığını doğrulayabilirsiniz.
+Bu 4 dosyayı GitHub'a yükleyin, Vercel deploy etsin ("v63" görününce
+hazır). Başka bir işlem gerekmiyor.

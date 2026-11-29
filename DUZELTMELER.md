@@ -406,3 +406,9 @@ Her ürün için tutar alanı, varsa ürünün alış fiyatı ve kuruyla otomati
 Yeni bir SQL dosyası GEREKMİYOR — mevcut tedarikçi ödemeleri (`supplier_payments`) ve kasa (`transactions`) tabloları kullanılıyor.
 
 **Sonucu hemen bilmiyorsanız:** "➖ Belirtmek istemiyorum / Diğer"i seçip ürünü yine de Çıkanlar'a taşıyabilirsiniz — henüz hiçbir finansal kayıt oluşmaz. Sonuç netleşince (para geldi, cariye yazıldı vb.) Envanter > Çıkanlar sekmesinde o ürünün yanındaki **"📝 İade Sonucu"** düğmesiyle aynı pencereyi tekrar açıp sonucu girebilir ya da daha önce girdiğiniz bir sonucu düzeltebilirsiniz. Bir iade için kasaya/tedarikçi carisine zaten bir kayıt yazıldıysa, sonradan sadece notu/tutarı düzeltmek o kaydı İKİNCİ kez oluşturmaz — sadece Çıkanlar'daki bilgi güncellenir.
+
+## v63 — "Yetki kontrol ediliyor..." ekranda asılı kalabiliyordu
+
+Her sayfanın açılışında arka planda çalışan yetki kontrolü (`usePageAccess`), geçerli bir giriş yapılıp yapılmadığını ve rolün/izinlerin güncel olup olmadığını Supabase'den doğruluyor. Bu kontrol normalde göz açıp kapayana kadar bitiyor, ama zayıf/aksayan bir internet bağlantısında Supabase'e giden istek hata bile VERMEDEN hiç cevap vermeyebiliyordu — bu durumda kontrol sonsuza kadar bekliyor, ekran "Yetki kontrol ediliyor..." yazısında donmuş kalıyordu (sayfayı yenilemek dışında çıkış yolu yoktu).
+
+**Düzeltildi:** Kontrol artık en fazla 6 saniye bekliyor. Bu süre içinde Supabase'den cevap gelmezse, cihazda zaten kayıtlı olan (bir önceki başarılı girişten kalma) rol/izin bilgisiyle devam ediliyor — ekran takılı kalmıyor. İnternet tamamen yoksa zaten eskiden beri olduğu gibi yerel bilgiyle çalışmaya devam ediyor; bu sadece "yavaş/yarım cevap veren bağlantı" durumundaki donmayı ortadan kaldırıyor. Yeni bir SQL dosyası veya kurulum adımı gerekmiyor, sadece kod güncellemesi.
