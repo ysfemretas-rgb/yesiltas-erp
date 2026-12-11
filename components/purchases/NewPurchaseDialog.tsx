@@ -2,7 +2,9 @@
 
 import { ExpertiseFields } from "@/components/ExpertiseFields"
 import { Expertise, EMPTY_EXPERTISE, formatExpertise } from "@/lib/expertise"
-import { fetchRepairs, updateRepair, consumeRepairParts, Repair } from "@/lib/repairs"
+import { fetchRepairs, updateRepair, changeRepairParts, Repair } from "@/lib/repairs"
+import { supabase } from "@/lib/supabase"
+import { partFeeChange, roundMoney } from "@/lib/repairPartPricing"
 import { stageOf } from "@/lib/repairWorkflow"
 import { appendNote, partsArrivedMessage } from "@/lib/partOrder"
 import { openWhatsApp } from "@/lib/whatsapp"
@@ -346,7 +348,20 @@ export function NewPurchaseDialog({
         const parts = purchase.items.filter((l) => l.inventoryId).map((l) => ({ productId: l.inventoryId as string, name: l.name, quantity: l.quantity, unitCost: l.unitCostTRY }))
         const device = `${rep.brand} ${rep.model}`.trim()
         try {
-          const withParts = await consumeRepairParts({ id: rep.id, repairCode: rep.repairCode }, parts, { merge: true })
+          const current = (await fetchRepairs()).find(r => r.id === rep.id)
+          if (!current) throw new Error("Servis kaydı bulunamadı.")
+          const { data: prices, error: priceError } = await supabase.from("inventory").select("id, sale_price").in("id", parts.map(p => p.productId))
+          if (priceError) throw priceError
+          const priced = parts.map(p => {
+            const row = prices?.find(x => x.id === p.productId)
+            if (!row || row.sale_price == null || !Number.isFinite(Number(row.sale_price)) || Number(row.sale_price) < 0) throw new Error(`${p.name}: satış fiyatı bulunamadı.`)
+            return { ...p, salePrice: Number(row.sale_price) }
+          })
+          if (!priced.length) throw new Error("Tamire bağlanacak parça bulunamadı.")
+          const nextParts = [...(current.parts || []), ...priced]
+          const price = partFeeChange(current.cost + current.discount, priced.reduce((sum, p) => sum + p.salePrice * p.quantity, 0), current.discount, current.paid, current.paymentType === "gift")
+          const nextType = current.paymentType === "gift" ? "gift" : price.remaining > 0 ? (current.paid > 0 ? "partial" : "unpaid") : price.remaining < 0 ? "partial" : current.paymentType
+          const withParts = await changeRepairParts(current, { parts: nextParts, partsCost: roundMoney(nextParts.reduce((sum, p) => sum + p.unitCost * p.quantity, 0)), cost: price.cost, discount: price.discount, remaining: price.remaining, paymentType: nextType })
           await updateRepair(rep.id, {
             stage: "in_repair",
             status: "in_progress",
