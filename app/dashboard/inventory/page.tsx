@@ -534,7 +534,7 @@ export default function InventoryPage() {
       "Kâr Marjı (%)": i.profitMargin,
       "Satış Fiyatı (TL)": i.salePrice,
       "Tedarikçi": i.supplier,
-      "Satıcı Barkodu": i.supplierBarcode || "",
+      "Parça Kodu / Barkod": i.supplierBarcode || "",
       "Konum": i.location,
     })))
   }
@@ -1124,12 +1124,12 @@ export default function InventoryPage() {
 
               <div className="space-y-2 p-3 rounded-lg border border-slate-700 bg-slate-800/50">
                 <p className="text-xs text-slate-500">🏷️ Ürün kodumuz (YTE-XXXX) kaydettikten sonra otomatik atanacak.</p>
-                <label className="text-sm font-medium text-slate-300">Satıcının Barkodu (opsiyonel)</label>
+                <label className="text-sm font-medium text-slate-300">Parça Kodu / Barkod (opsiyonel)</label>
                 <div className="flex gap-2">
                   <Input
                     value={newItem.supplierBarcode || ""}
                     onChange={(e) => setNewItem({ ...newItem, supplierBarcode: e.target.value })}
-                    placeholder="Örn: 8690504027508"
+                    placeholder="Örn: BP4K veya 8690504027508"
                     className="bg-slate-800 border-slate-600 text-white"
                   />
                   <Button
@@ -1143,7 +1143,7 @@ export default function InventoryPage() {
                     <Barcode className="h-4 w-4" />
                   </Button>
                 </div>
-                <p className="text-xs text-slate-500">Kutunun üstündeki hazır barkod. Girerseniz o barkodu okutunca da bu ürün bulunur.</p>
+                <p className="text-xs text-slate-500">Üretici parça kodu veya kutu barkodu. Arama ve barkod okuyucuyla bulunabilir.</p>
                 <div className="pt-2">
                   <ImageUploadField
                     value={newItem.imageUrl}
@@ -1295,7 +1295,7 @@ export default function InventoryPage() {
       <BarcodeScannerDialog
         open={isNewSupplierBarcodeScannerOpen}
         onOpenChange={setIsNewSupplierBarcodeScannerOpen}
-        title="Satıcı Barkodunu Okut"
+        title="Parça Kodu / Barkodnu Okut"
         onScan={(code) => {
           setNewItem({ ...newItem, supplierBarcode: code })
           showToast(`Satıcı barkodu alındı: ${code}`, "success")
@@ -1305,7 +1305,7 @@ export default function InventoryPage() {
       <BarcodeScannerDialog
         open={isSupplierBarcodeScannerOpen}
         onOpenChange={setIsSupplierBarcodeScannerOpen}
-        title="Satıcı Barkodunu Okut"
+        title="Parça Kodu / Barkodnu Okut"
         onScan={(code) => {
           if (editingItem) setEditingItem({ ...editingItem, supplierBarcode: code })
           showToast(`Satıcı barkodu alındı: ${code}`, "success")
@@ -1324,7 +1324,7 @@ export default function InventoryPage() {
             (i.supplierBarcode || "").toLowerCase() === lower ||
             (i.sku || "").toLowerCase() === lower
           )
-          showToast(found ? `Bulundu: ${found.name}` : `"${code}" için ürün bulunamadı. Ürünü düzenleyip "Satıcının Barkodu" alanına bu kodu ekleyebilirsiniz.`, found ? "success" : "error")
+          showToast(found ? `Bulundu: ${found.name}` : `"${code}" için ürün bulunamadı. Ürünü düzenleyip "Parça Kodu / Barkod" alanına bu kodu ekleyebilirsiniz.`, found ? "success" : "error")
         }}
       />
 
@@ -1592,6 +1592,7 @@ export default function InventoryPage() {
                             {item.productCode}
                           </span>
                         )}
+                        {item.supplierBarcode && <span className="font-mono text-xs text-slate-300">{item.supplierBarcode}</span>}
                         {item.supplier && (
                           <span className="flex items-center gap-1">
                             • {item.supplier}
@@ -2054,12 +2055,12 @@ export default function InventoryPage() {
               <div className="space-y-2 p-3 rounded-lg border border-slate-700 bg-slate-800/50">
                 <label className="text-sm font-medium text-slate-300">Ürün Kodumuz</label>
                 <div className="font-mono text-amber-300 text-sm">{editingItem.productCode || "—"}</div>
-                <label className="text-sm font-medium text-slate-300 pt-2 block">Satıcının Barkodu (opsiyonel)</label>
+                <label className="text-sm font-medium text-slate-300 pt-2 block">Parça Kodu / Barkod (opsiyonel)</label>
                 <div className="flex gap-2">
                   <Input
                     value={editingItem.supplierBarcode || ""}
                     onChange={(e) => setEditingItem({ ...editingItem, supplierBarcode: e.target.value })}
-                    placeholder="Örn: 8690504027508"
+                    placeholder="Örn: BP4K veya 8690504027508"
                     className="bg-slate-800 border-slate-600 text-white"
                   />
                   <Button
@@ -2073,7 +2074,7 @@ export default function InventoryPage() {
                     <Barcode className="h-4 w-4" />
                   </Button>
                 </div>
-                <p className="text-xs text-slate-500">Kutunun üstündeki hazır barkod. Girerseniz o barkodu okutunca da bu ürün bulunur.</p>
+                <p className="text-xs text-slate-500">Üretici parça kodu veya kutu barkodu. Arama ve barkod okuyucuyla bulunabilir.</p>
                 <div className="pt-2">
                   <ImageUploadField
                     value={editingItem.imageUrl}

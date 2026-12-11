@@ -1,7 +1,7 @@
 import { dbDateToLocal } from "@/lib/dates"
 import { supabase, isMissingColumnError, stripColumns, fetchAllRows } from "@/lib/supabase"
 import { logActivity } from "@/lib/activityLog"
-import { adjustInventoryQuantity } from "@/lib/inventory"
+
 
 import type { RepairQc, RepairQuote } from "@/lib/repairWorkflow"
 
@@ -9,6 +9,7 @@ export interface RepairPart {
   productId: string
   name: string
   quantity: number
+  salePrice?: number // TL, işlem anındaki satış fiyatı; eski kayıtlarda bilinmeyebilir
   unitCost: number // TL cinsinden birim alış maliyeti (eklendiği andaki kurla)
 }
 
@@ -238,6 +239,7 @@ export async function createRepair(input: Omit<Repair, "id" | "repairCode">): Pr
   if (!row.signature) delete row.signature
   if (row.qc === null || row.qc === undefined) delete row.qc
   if (row.quote === null || row.quote === undefined) delete row.quote
+  if (input.parts?.length) return atomicRepair("create", null, row)
   let { data, error } = await supabase.from("devices").insert(row).select("*").single()
   if (error && isMissingColumnError(error)) {
     console.warn("Tamir tablosunda yeni sütunlar eksik; bunlar olmadan kaydediliyor. SQL migrasyonlarını çalıştırın.", error.message)
@@ -262,43 +264,21 @@ export async function updateRepair(id: string, input: Partial<Omit<Repair, "id" 
   return updated
 }
 
-export async function deleteRepair(id: string): Promise<void> {
-  const { data: existing } = await supabase.from("devices").select("customer_name, brand, model").eq("id", id).single()
-  const { data: deleted, error } = await supabase.from("devices").delete().eq("id", id).select("id")
+// Stok ve servis kaydı aynı veritabanı işlemi içinde tamamlanır.
+async function atomicRepair(action: string, id: string | null, row: Record<string, unknown>, expected: Record<string, unknown> | null = null): Promise<Repair> {
+  const { data, error } = await supabase.rpc("repair_parts_v64", { p_action: action, p_id: id, p_row: row, p_expected: expected })
   if (error) throw error
-  if (!deleted || deleted.length === 0) {
-    throw new Error("Silme işlemi reddedildi — bu işlem için yetkiniz olmayabilir (sadece Yönetici silebilir).")
-  }
-  logActivity("Teknik Servis", "deleted", `${existing?.customer_name || "Bir kayıt"} — ${existing?.brand || ""} ${existing?.model || ""} silindi`)
+  const result = Array.isArray(data) ? data[0] : data
+  if (!result) throw new Error("Servis işlemi sonuç döndürmedi.")
+  const repair = fromRow(result)
+  logActivity("Teknik Servis", action === "create" ? "created" : action === "delete" ? "deleted" : "updated", `${repair.customerName} — ${repair.brand} ${repair.model}`)
+  return repair
 }
 
-// Yeni tamir kaydı açılırken seçilen parçaları stoktan düşer ve tamire (parça listesi + parça maliyeti) yazar.
-// Önce HEPSİ için stok yeterli mi diye bakılır (yetersizse hiçbir şey düşmez); düşme sırasında hata olursa düşülenler geri verilir.
-// merge: true ise tamirde ÖNCEDEN olan parçalar korunur, yenileri eklenir (gelen parçanın sonradan tamire bağlanması)
-export async function consumeRepairParts(repair: { id: string; repairCode?: string }, parts: RepairPart[], opts: { merge?: boolean } = {}): Promise<Repair> {
-  if (parts.length === 0) throw new Error("Parça listesi boş.")
-  for (const p of parts) {
-    const { data, error } = await supabase.from("inventory").select("quantity").eq("id", p.productId).single()
-    if (error || !data) throw new Error(`${p.name}: ürün envanterde bulunamadı.`)
-    const stock = Number(data.quantity) || 0
-    if (stock < p.quantity) throw new Error(`${p.name}: stokta sadece ${stock} adet var (${p.quantity} gerekiyor).`)
-  }
-  const done: RepairPart[] = []
-  try {
-    for (const p of parts) {
-      await adjustInventoryQuantity(p.productId, -p.quantity, `Tamir ${repair.repairCode || ""}`.trim(), p.name, true)
-      done.push(p)
-    }
-    let all = parts
-    if (opts.merge) {
-      const { data: cur } = await supabase.from("devices").select("parts").eq("id", repair.id).single()
-      const existing: RepairPart[] = Array.isArray(cur?.parts) ? cur.parts : []
-      all = [...existing, ...parts]
-    }
-    const partsCost = Math.round(all.reduce((sum, p) => sum + (Number(p.unitCost) || 0) * (Number(p.quantity) || 0), 0) * 100) / 100
-    return await updateRepair(repair.id, { parts: all, partsCost })
-  } catch (e) {
-    for (const d of done) await adjustInventoryQuantity(d.productId, d.quantity, "Tamir parça işlemi başarısız — stok iadesi", d.name).catch((err) => console.error(err))
-    throw e
-  }
+export async function changeRepairParts(repair: Repair, input: Partial<Repair>): Promise<Repair> {
+  return atomicRepair("update", repair.id, toRow(input), { parts: repair.parts || [], cost: repair.cost, discount: repair.discount, paid_amount: repair.paid, payment_type: repair.paymentType })
+}
+
+export async function deleteRepair(id: string): Promise<void> {
+  await atomicRepair("delete", id, {})
 }

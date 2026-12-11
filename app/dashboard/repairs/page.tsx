@@ -12,8 +12,9 @@ import { localDateStr } from "@/lib/dates"
 import { Toast, useToast } from "@/components/toast"
 import { usePageAccess } from "@/hooks/usePageAccess"
 import { useIsManager } from "@/hooks/useIsManager"
-import { Repair, RepairPart, fetchRepairs, createRepair, updateRepair, deleteRepair, consumeRepairParts } from "@/lib/repairs"
-import { InventoryItem, fetchSelectableInventory, adjustInventoryQuantity } from "@/lib/inventory"
+import { Repair, RepairPart, fetchRepairs, createRepair, updateRepair, deleteRepair, changeRepairParts } from "@/lib/repairs"
+import { partFeeChange, savedPartValue, roundMoney } from "@/lib/repairPartPricing"
+import { InventoryItem, fetchSelectableInventory } from "@/lib/inventory"
 import { fetchStaff, StaffMember } from "@/lib/staff"
 import { useExchangeRates } from "@/hooks/useExchangeRates"
 import { exportToExcel } from "@/lib/exportExcel"
@@ -38,7 +39,7 @@ import { getRepairStatusBadge as getStatusBadge, getRepairPaymentBadge as getPay
 import { useDeliveryBalanceChoice } from "@/components/repairs/DeliveryBalanceDialog"
 import { useNumberPrompt } from "@/components/NumberPrompt"
 
-import { useState, useEffect, useMemo, Suspense } from "react"
+import { useState, useEffect, useMemo, useRef, Suspense } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -107,6 +108,9 @@ function RepairsPageContent() {
   const [issue, setIssue] = useState("")
   const [imei, setImei] = useState("")
   const [cost, setCost] = useState("")
+  const partBusy = useRef(false)
+  const [partsBusy, setPartsBusy] = useState(false)
+  const [partSearch, setPartSearch] = useState("")
   // Yeni tamirde kullanılacak parçalar: kayıt açılırken stoktan otomatik düşer; ücret parçaların satış fiyatı + işçilik %'sinden çıkar
   const [partsMode, setPartsMode] = useState<"known" | "unknown">("known")
   const [formParts, setFormParts] = useState<(RepairPart & { salePrice: number })[]>([])
@@ -139,7 +143,7 @@ function RepairsPageContent() {
   const [staffList, setStaffList] = useState<StaffMember[]>([])
   const [stockItems, setStockItems] = useState<InventoryItem[]>([])
   const [showAllParts, setShowAllParts] = useState(false) // varsayılan: sadece yedek parça kategorisi; gerekirse tüm ürünler
-  const partItems = useMemo(() => stockItems.filter((i) => i.quantity > 0 && (showAllParts || isSparePart(i))), [stockItems, showAllParts])
+  const partItems = useMemo(() => stockItems.filter((i) => i.quantity > 0 && (showAllParts || isSparePart(i)) && `${i.name} ${i.productCode || ""} ${i.supplierBarcode || ""}`.toLowerCase().includes(partSearch.trim().toLowerCase())), [stockItems, showAllParts, partSearch])
   const [partProductId, setPartProductId] = useState("")
   const [partQty, setPartQty] = useState("1")
   const [listPage, setListPage] = useState(1)
@@ -160,8 +164,8 @@ function RepairsPageContent() {
     [partsSaleTotal, servicesSum, markupPct]
   )
   useEffect(() => {
-    if (!customPrice && costAuto && (formParts.length > 0 || selectedServices.length > 0)) setCost(String(autoPrice))
-  }, [autoPrice, customPrice, costAuto, formParts.length, selectedServices.length])
+    if (isDialogOpen && !customPrice && costAuto) setCost(String(autoPrice))
+  }, [autoPrice, customPrice, costAuto, isDialogOpen])
 
   // Garanti dönüşü: aynı cihaz önceki tamirden sonra garanti süresi içinde tekrar geldiyse kartta işaretlenir
   const warrantyHits = useMemo(() => {
@@ -288,6 +292,7 @@ function RepairsPageContent() {
     setQuoteAmount(String(repair.quote?.amount ?? (repair.cost + (repair.discount || 0))))
     setQuoteNote(repair.quote?.note || "")
     setPartProductId("")
+    setPartSearch("")
     setPartQty("1")
     setIsEditDialogOpen(true)
   }
@@ -400,7 +405,7 @@ function RepairsPageContent() {
   // Kalan bakiye artık 0'da sınırlanmıyor: negatif çıkarsa müşteri fazla
   // ödemiş demektir — bu da bize borç değil, müşteriye "alacak" anlamına gelir.
   const calculateRemaining = (totalCost: number, paid: number) => {
-    return totalCost - paid
+    return roundMoney(totalCost - paid)
   }
 
   const addFinanceTransaction = async (repair: Repair) => {
@@ -438,19 +443,23 @@ function RepairsPageContent() {
   }
 
   const handleAddRepair = async () => {
-    if (!validateForm()) return
+    if (partBusy.current || !validateForm()) return
 
     const costNum = parseFloat(cost) || 0
     const discountNum = parseFloat(discount) || 0
-    const maxAllowedDiscount = costNum * maxDiscountPercent / 100
+    if (!Number.isFinite(costNum) || costNum < 0 || discountNum < 0) { showToast("Ücret ve iskonto negatif veya geçersiz olamaz.", "error"); return }
+    const maxAllowedDiscount = Math.min(costNum, costNum * maxDiscountPercent / 100)
     if (discountNum > maxAllowedDiscount) {
       showToast(`İskonto izin verilen maksimum %${maxDiscountPercent}'i (${formatCurrency(maxAllowedDiscount)}) aşıyor.`, "error")
       return
     }
-    const netCost = Math.max(0, costNum - discountNum)
+    const netCost = roundMoney(Math.max(0, costNum - discountNum))
     const isGift = paymentType === "gift"
     const paidNum = isGift ? 0 : (paymentType === "partial" ? (parseFloat(paidAmount) || 0) : (paymentType === "unpaid" ? 0 : netCost))
+    if (!Number.isFinite(paidNum) || paidNum < 0) { showToast("Ödeme tutarı geçersiz.", "error"); return }
     const remainingNum = isGift ? 0 : calculateRemaining(netCost, paidNum)
+    partBusy.current = true
+    setPartsBusy(true)
     try {
       // Müşteriyi listeden seçmeden ad/telefon yazıldıysa (yeni müşteri) önce Müşteriler'e kaydedilir; aynı telefon
       // zaten kayıtlıysa yenisi AÇILMAZ, tamir o müşteriye bağlanır (çift kayıt olmasın).
@@ -486,22 +495,11 @@ function RepairsPageContent() {
         stage: "received",
         estimatedDelivery: newEstimated || "",
         createdAt: localDateStr(),
+        ...(partsMode === "known" && formParts.length ? { parts: formParts, partsCost: sumPartsCost(formParts) } : {}),
       })
-      let savedRepair = newRepair
-      let partsNote = ""
-      // Seçilen parçalar kayıt açılırken stoktan otomatik düşer; tamire parça ve maliyet olarak yazılır
-      if (partsMode === "known" && formParts.length > 0) {
-        try {
-          const partsToSave: RepairPart[] = formParts.map((p) => ({ productId: p.productId, name: p.name, quantity: p.quantity, unitCost: p.unitCost }))
-          savedRepair = await consumeRepairParts(newRepair, partsToSave)
-          setStockItems((prev) => prev.map((i) => { const d = formParts.find((x) => x.productId === i.id); return d ? { ...i, quantity: i.quantity - d.quantity } : i }))
-          partsNote = ` ${formParts.length} parça stoktan düşüldü.`
-        } catch (e: any) {
-          console.error(e)
-          partsNote = ` Parçalar işlenemedi (${e?.message || "stok yetersiz olabilir"}); kayıt açıldı, parçaları kayıt içinden ekleyin.`
-        }
-      }
-      setRepairs([savedRepair, ...repairs])
+      const partsNote = newRepair.parts?.length ? ` ${newRepair.parts.length} parça stoktan düşüldü.` : ""
+      if (newRepair.parts?.length) fetchSelectableInventory().then(setStockItems).catch(console.error)
+      setRepairs(prev => [newRepair, ...prev])
 
       if (isGift && netCost > 0) {
         // Eşantiyon: müşteriden ücret alınmadı, ama verilen değeri kasaya gider (zarar) olarak yaz.
@@ -529,12 +527,12 @@ function RepairsPageContent() {
       showToast(`Tamir kaydı eklendi.${partsNote}${customerNote}`, "success")
     } catch (e) {
       console.error(e)
-      showToast("Tamir kaydı eklenirken bir sorun oluştu.", "error")
-    }
+      showToast((e as any)?.message || "Tamir kaydı eklenirken bir sorun oluştu.", "error")
+    } finally { partBusy.current = false; setPartsBusy(false) }
   }
 
   const handleUpdateRepair = async () => {
-    if (!selectedRepair) return
+    if (!selectedRepair || partBusy.current) return
 
     const missingFields: string[] = []
     if (!customerName.trim()) missingFields.push("Müşteri Adi")
@@ -548,18 +546,20 @@ function RepairsPageContent() {
       return
     }
 
-    const costNum = parseFloat(cost) || (selectedRepair.cost + (selectedRepair.discount || 0))
+    const costNum = cost.trim() === "" ? selectedRepair.cost + (selectedRepair.discount || 0) : Number(cost)
     const discountNum = parseFloat(discount) || 0
-    const maxAllowedDiscount = costNum * maxDiscountPercent / 100
+    if (!Number.isFinite(costNum) || costNum < 0 || discountNum < 0) { showToast("Ücret ve iskonto negatif veya geçersiz olamaz.", "error"); return }
+    const maxAllowedDiscount = Math.min(costNum, Math.max(selectedRepair.discount, costNum * maxDiscountPercent / 100))
     if (discountNum > maxAllowedDiscount) {
       showToast(`İskonto izin verilen maksimum %${maxDiscountPercent}'i (${formatCurrency(maxAllowedDiscount)}) aşıyor.`, "error")
       return
     }
-    const netCost = Math.max(0, costNum - discountNum)
+    const netCost = roundMoney(Math.max(0, costNum - discountNum))
     const isGift = paymentType === "gift"
     const paidNum = isGift ? 0 : (paymentType === "partial"
-      ? (parseFloat(paidAmount) || selectedRepair.paid)
+      ? (paidAmount.trim() === "" ? selectedRepair.paid : Number(paidAmount))
       : (paymentType === "unpaid" ? 0 : netCost))
+    if (!Number.isFinite(paidNum) || paidNum < 0) { showToast("Ödeme tutarı geçersiz.", "error"); return }
     const remainingNum = isGift ? 0 : calculateRemaining(netCost, paidNum)
 
     try {
@@ -671,14 +671,11 @@ function RepairsPageContent() {
   const handleDeleteRepair = async (id: string) => {
     if (confirm("Bu tamir kaydını silmek istediğinize emin misiniz?\n\n⚠️ Bu tamirden oluşan finans geliri kaydı da silinecek. Bu işlem geri alınamaz!")) {
       try {
-        const target = repairs.find((r) => r.id === id)
-        for (const part of target?.parts || []) {
-          await adjustInventoryQuantity(part.productId, part.quantity, `Tamir silindi ${target?.repairCode || ""}`.trim(), part.name).catch((e) => console.error(e))
-        }
         await deleteRepair(id)
         let financeFailed = false
         await deleteTransactionsBySource("repair", id).catch((err) => { console.error(err); financeFailed = true })
-        setRepairs(repairs.filter((r) => r.id !== id))
+        fetchSelectableInventory().then(setStockItems).catch(console.error)
+      setRepairs(repairs.filter((r) => r.id !== id))
         setNotes(notes.filter((n) => n.repairId !== id))
         if (financeFailed) showToast("Tamir silindi ancak kasa kayıtları silinemedi; Kasa sayfasından kontrol edin.", "error")
         else showToast("Tamir kaydı silindi.", "success")
@@ -757,6 +754,7 @@ function RepairsPageContent() {
 
   const resetForm = () => {
     setPartsMode("known")
+    setPartSearch("")
     setFormParts([])
     setFormPartId("")
     setFormPartQty("1")
@@ -797,74 +795,64 @@ function RepairsPageContent() {
   // Yeni tamir formunda parça listesine ekler (stok burada düşmez; kayıt açılırken düşer)
   const addFormPart = () => {
     const product = stockItems.find((i) => i.id === formPartId)
-    const qty = Math.floor(Number(formPartQty))
-    if (!product || !qty || qty < 1) {
+    const qty = Number(formPartQty)
+    if (!product || !Number.isSafeInteger(qty) || qty < 1) {
       showToast("Parça ve adet seçin.", "error")
       return
     }
-    const already = formParts.find((p) => p.productId === product.id)?.quantity || 0
+    const already = formParts.filter(p => p.productId === product.id).reduce((n,p) => n+p.quantity,0)
     if (qty + already > product.quantity) {
       showToast(`${product.name} — stokta sadece ${product.quantity} adet var${already ? ` (listede zaten ${already} adet)` : ""}.`, "error")
       return
     }
-    setFormParts((prev) => already
-      ? prev.map((p) => (p.productId === product.id ? { ...p, quantity: p.quantity + qty } : p))
-      : [...prev, { productId: product.id, name: product.name, quantity: qty, unitCost: costInTRY(product), salePrice: product.salePrice }])
-    setCostAuto(true)
+    setFormParts(prev => [...prev, { productId: product.id, name: product.name, quantity: qty, unitCost: costInTRY(product), salePrice: product.salePrice }])
+    if (customPrice || !costAuto) setCost(String(partFeeChange(Number(cost) || 0, product.salePrice * qty, 0, 0, false).gross))
     setFormPartId("")
     setFormPartQty("1")
   }
 
-  // Tamirde kullanılan parçayı ekler: stoktan düşer, maliyet tamire yazılır
-  const addPart = async () => {
-    if (!selectedRepair) return
-    const product = stockItems.find(i => i.id === partProductId)
-    const qty = Math.floor(Number(partQty))
-    if (!product || !qty || qty < 1) {
-      showToast("Parça ve adet seçin.", "error")
-      return
-    }
-    if (qty > product.quantity) {
-      showToast(`${product.name} — stokta sadece ${product.quantity} adet var.`, "error")
-      return
-    }
-    const current = selectedRepair.parts || []
-    const existing = current.find(p => p.productId === product.id)
-    const nextParts: RepairPart[] = existing
-      ? current.map(p => p.productId === product.id ? { ...p, quantity: p.quantity + qty } : p)
-      : [...current, { productId: product.id, name: product.name, quantity: qty, unitCost: costInTRY(product) }]
+  const persistParts = async (nextParts: RepairPart[], delta: number, message: string) => {
+    if (!selectedRepair || partBusy.current) return
+    partBusy.current = true
+    setPartsBusy(true)
     try {
-      await adjustInventoryQuantity(product.id, -qty, `Tamir ${selectedRepair.repairCode || ""}`.trim(), product.name)
-      const updated = await updateRepair(selectedRepair.id, { parts: nextParts, partsCost: sumPartsCost(nextParts) })
+      const r = selectedRepair
+      const price = partFeeChange(r.cost + r.discount, delta, r.discount, r.paid, r.paymentType === "gift")
+      const nextType = r.paymentType === "gift" ? "gift" : price.remaining > 0 ? (r.paid > 0 ? "partial" : "unpaid") : price.remaining < 0 ? "partial" : r.paymentType
+      const updated = await changeRepairParts(r, { parts: nextParts, partsCost: sumPartsCost(nextParts), cost: price.cost, discount: price.discount, remaining: price.remaining, paymentType: nextType })
+      const draft = partFeeChange(cost.trim() === "" ? r.cost + r.discount : Number(cost), delta, Number(discount) || 0, Number(paidAmount) || 0, paymentType === "gift")
+      setCost(String(draft.gross))
+      setDiscount(String(draft.discount))
+      if (paymentType === r.paymentType) setPaymentType(updated.paymentType)
       setSelectedRepair(updated)
-      setRepairs(repairs.map(r => r.id === updated.id ? updated : r))
-      setStockItems(stockItems.map(i => i.id === product.id ? { ...i, quantity: i.quantity - qty } : i))
-      setPartProductId("")
-      setPartQty("1")
-      showToast("Parça eklendi, stoktan düşüldü.", "success")
-    } catch (e) {
+      setRepairs(prev => prev.map(x => x.id === updated.id ? updated : x))
+      fetchSelectableInventory().then(setStockItems).catch(console.error)
+      showToast(message, "success")
+    } catch (e: any) {
       console.error(e)
-      showToast("Parça eklenirken bir sorun oluştu (v4 SQL çalıştırıldı mı?).", "error")
+      showToast(e?.message || "Parça işlemi başarısız; stok ve servis kaydı değiştirilmedi.", "error")
+    } finally { partBusy.current = false; setPartsBusy(false) }
+  }
+
+  const addPart = async () => {
+    if (!selectedRepair || partBusy.current) return
+    const product = stockItems.find(i => i.id === partProductId)
+    const qty = Number(partQty)
+    if (!product || !Number.isSafeInteger(qty) || qty < 1 || qty > product.quantity) {
+      showToast("Geçerli parça ve stok adedi seçin.", "error"); return
     }
+    const part = { productId: product.id, name: product.name, quantity: qty, unitCost: costInTRY(product), salePrice: product.salePrice }
+    await persistParts([...(selectedRepair.parts || []), part], product.salePrice * qty, "Parça eklendi; stok ve ücret güncellendi.")
   }
 
   const removePart = async (index: number) => {
-    if (!selectedRepair) return
+    if (!selectedRepair || partBusy.current) return
     const current = selectedRepair.parts || []
     const part = current[index]
     if (!part) return
-    const nextParts = current.filter((_, i) => i !== index)
-    try {
-      await adjustInventoryQuantity(part.productId, part.quantity, `Tamirden çıkarıldı ${selectedRepair.repairCode || ""}`.trim(), part.name)
-      const updated = await updateRepair(selectedRepair.id, { parts: nextParts, partsCost: sumPartsCost(nextParts) })
-      setSelectedRepair(updated)
-      setRepairs(repairs.map(r => r.id === updated.id ? updated : r))
-      setStockItems(stockItems.map(i => i.id === part.productId ? { ...i, quantity: i.quantity + part.quantity } : i))
-      showToast("Parça çıkarıldı, stoğa geri eklendi.", "success")
-    } catch (e) {
-      console.error(e)
-      showToast("Parça çıkarılırken bir sorun oluştu.", "error")
-    }
+    const value = savedPartValue(part)
+    if (value === null && !confirm("Eski parçanın satış fiyatı kayıtlı değil. Stok iade edilecek, ücret değişmeyecek. Ücreti elle düzenleyebilirsiniz. Devam edilsin mi?")) return
+    await persistParts(current.filter((_, i) => i !== index), -(value ?? 0), "Parça çıkarıldı, stok ve ücret güncellendi.")
   }
 
   const exportRepairs = () => {
@@ -1142,7 +1130,7 @@ function RepairsPageContent() {
         <Button onClick={() => setIsRepairScannerOpen(true)} variant="outline" className="border-slate-600 text-cyan-400">
           <QrCode className="h-4 w-4 mr-2" />QR Okut
         </Button>
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+        <Dialog open={isDialogOpen} onOpenChange={v => { if (!partBusy.current) setIsDialogOpen(v) }}>
           <DialogTrigger asChild>
             <Button className="bg-blue-600 hover:bg-blue-700">
               <Plus className="h-4 w-4 mr-2" />Yeni Tamir
@@ -1282,12 +1270,12 @@ function RepairsPageContent() {
                   <Label className="text-slate-300 flex items-center gap-2"><PackageIcon className="h-4 w-4" />Kullanılacak Parçalar</Label>
                   <div className="flex rounded-md overflow-hidden border border-slate-600">
                     {(["known", "unknown"] as const).map((m) => (
-                      <button key={m} type="button" onClick={() => setPartsMode(m)} className={`px-3 py-1 text-sm ${partsMode === m ? "bg-emerald-600 text-white" : "bg-slate-800 text-slate-300"}`}>{m === "known" ? "Parça belli" : "Belirsiz"}</button>
+                      <button key={m} type="button" onClick={() => { if (m === "unknown" && formParts.length) { if (customPrice || !costAuto) setCost(String(partFeeChange(Number(cost) || 0, -partsSaleTotal, 0, 0, false).gross)); setFormParts([]) } setPartsMode(m) }} className={`px-3 py-1 text-sm ${partsMode === m ? "bg-emerald-600 text-white" : "bg-slate-800 text-slate-300"}`}>{m === "known" ? "Parça belli" : "Belirsiz"}</button>
                     ))}
                   </div>
                 </div>
                 {partsMode === "unknown" ? (
-                  <p className="text-xs text-slate-400">Parça belirsiz: kayıt açıldıktan sonra tamir işleme alınınca, kaydın içinden <b>Kullanılan Parçalar</b>'dan parçayı ekleyin (stoktan düşer, önerilen ücret orada görünür). Ücreti şimdilik elle girebilirsiniz.</p>
+                  <p className="text-xs text-slate-400">Parça belirsiz: kayıt açıldıktan sonra tamir işleme alınınca, kaydın içinden <b>Kullanılan Parçalar</b>'dan parçayı ekleyin (stoktan düşer, ücret otomatik güncellenir). Ücreti şimdilik elle girebilirsiniz.</p>
                 ) : (
                   <>
                     {formParts.length === 0 && <p className="text-xs text-slate-500">Parça ekleyin: kayıt açılırken seçilen parçalar stoktan otomatik düşer, ücret parçaların satış fiyatından hesaplanır.</p>}
@@ -1296,10 +1284,11 @@ function RepairsPageContent() {
                         <span className="text-white truncate">{p.name} <span className="text-slate-500">x{p.quantity}</span></span>
                         <span className="flex items-center gap-2 shrink-0">
                           <span className="text-emerald-300">{formatCurrency(p.salePrice * p.quantity)}</span>
-                          <Button type="button" size="icon" variant="outline" className="h-6 w-6 text-red-400" onClick={() => setFormParts((prev) => prev.filter((_, idx) => idx !== i))}><TrashIcon className="h-3 w-3" /></Button>
+                          <Button type="button" size="icon" variant="outline" className="h-6 w-6 text-red-400" onClick={() => { setFormParts(prev => prev.filter((_, idx) => idx !== i)); if (customPrice || !costAuto) setCost(String(partFeeChange(Number(cost) || 0, -p.salePrice * p.quantity, 0, 0, false).gross)) }}><TrashIcon className="h-3 w-3" /></Button>
                         </span>
                       </div>
                     ))}
+                    <Input value={partSearch} onChange={e => setPartSearch(e.target.value)} placeholder="Parça adı / kodu / barkod" className="bg-slate-800 border-slate-600 text-white" />
                     <div className="flex gap-2">
                       <Select value={formPartId} onValueChange={setFormPartId}>
                         <SelectTrigger className="bg-slate-800 border-slate-600 text-white flex-1 min-w-0">
@@ -1307,7 +1296,7 @@ function RepairsPageContent() {
                         </SelectTrigger>
                         <SelectContent className="bg-slate-800 border-slate-600 max-h-60">
                           {partItems.map((i) => (
-                            <SelectItem key={i.id} value={i.id} className="text-white">{i.name} (stok {i.quantity}) • {formatCurrency(i.salePrice)}</SelectItem>
+                            <SelectItem key={i.id} value={i.id} className="text-white">{i.name}{i.supplierBarcode ? ` • ${i.supplierBarcode}` : ""} (stok {i.quantity}) • {formatCurrency(i.salePrice)}</SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
@@ -1351,7 +1340,7 @@ function RepairsPageContent() {
                     ✏️ Özel fiyat
                   </button>
                 </div>
-                {customPrice && <p className="text-xs text-amber-300">Özel fiyat: aşağıdaki Ücret kutusuna tutarı kendiniz yazın. Otomatik hesap kapalı.</p>}
+                {customPrice && <p className="text-xs text-amber-300">Özel fiyat: aşağıdaki Ücret kutusuna tutarı kendiniz yazın. Parça ekleme ve çıkarma tutarı değiştirir; diğer ücretleri kendiniz belirleyin.</p>}
                 {!customPrice && (formParts.length > 0 || selectedServices.length > 0) && (
                   <div className="space-y-1 text-sm pt-2 border-t border-slate-700">
                     {formParts.length > 0 && <div className="flex justify-between"><span className="text-slate-400">Parçaların satış toplamı</span><span className="text-white">{formatCurrency(partsSaleTotal)}</span></div>}
@@ -1446,12 +1435,12 @@ function RepairsPageContent() {
               {paymentType === "partial" && cost && paidAmount && (
                 <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3">
                   <div className="grid grid-cols-3 gap-2 text-sm">
-                    <div><span className="text-slate-400">Toplam:</span> <span className="text-white font-bold">{formatCurrency(parseFloat(cost) || 0)}</span></div>
+                    <div><span className="text-slate-400">Toplam:</span> <span className="text-white font-bold">{formatCurrency(Math.max(0, (parseFloat(cost) || 0) - (parseFloat(discount) || 0)))}</span></div>
                     <div><span className="text-slate-400">Alınan:</span> <span className="text-emerald-400 font-bold">{formatCurrency(parseFloat(paidAmount) || 0)}</span></div>
-                    {calculateRemaining(parseFloat(cost) || 0, parseFloat(paidAmount) || 0) >= 0 ? (
-                      <div><span className="text-slate-400">Kalan:</span> <span className="text-amber-400 font-bold">{formatCurrency(calculateRemaining(parseFloat(cost) || 0, parseFloat(paidAmount) || 0))}</span></div>
+                    {calculateRemaining(Math.max(0, (parseFloat(cost) || 0) - (parseFloat(discount) || 0)), parseFloat(paidAmount) || 0) >= 0 ? (
+                      <div><span className="text-slate-400">Kalan:</span> <span className="text-amber-400 font-bold">{formatCurrency(calculateRemaining(Math.max(0, (parseFloat(cost) || 0) - (parseFloat(discount) || 0)), parseFloat(paidAmount) || 0))}</span></div>
                     ) : (
-                      <div><span className="text-slate-400">Fazla Ödeme:</span> <span className="text-cyan-400 font-bold">{formatCurrency(-calculateRemaining(parseFloat(cost) || 0, parseFloat(paidAmount) || 0))}</span></div>
+                      <div><span className="text-slate-400">Fazla Ödeme:</span> <span className="text-cyan-400 font-bold">{formatCurrency(-calculateRemaining(Math.max(0, (parseFloat(cost) || 0) - (parseFloat(discount) || 0)), parseFloat(paidAmount) || 0))}</span></div>
                     )}
                   </div>
                 </div>
@@ -1466,7 +1455,7 @@ function RepairsPageContent() {
               <Input type="date" value={newEstimated} onChange={(e) => setNewEstimated(e.target.value)} className="bg-slate-800 border-slate-600 text-white" />
             </div>
 
-              <Button onClick={handleAddRepair} className="w-full bg-blue-600 hover:bg-blue-700">
+              <Button disabled={partsBusy} onClick={handleAddRepair} className="w-full bg-blue-600 hover:bg-blue-700">
                 <Plus className="h-4 w-4 mr-2" />Kaydet
               </Button>
             </div>
@@ -1763,7 +1752,7 @@ function RepairsPageContent() {
         </CardContent>
       </Card>
 
-      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+      <Dialog open={isEditDialogOpen} onOpenChange={v => { if (!partBusy.current) setIsEditDialogOpen(v) }}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto bg-slate-900 border-slate-700 text-white">
           <DialogHeader>
             <DialogTitle className="text-white pr-6">Tamir Düzenle{selectedRepair?.repairCode ? ` • ${selectedRepair.repairCode}` : ""}</DialogTitle>
@@ -1883,12 +1872,12 @@ function RepairsPageContent() {
             {paymentType === "partial" && cost && paidAmount && (
               <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3">
                 <div className="grid grid-cols-3 gap-2 text-sm">
-                  <div><span className="text-slate-400">Toplam:</span> <span className="text-white font-bold">{formatCurrency(parseFloat(cost) || 0)}</span></div>
+                  <div><span className="text-slate-400">Toplam:</span> <span className="text-white font-bold">{formatCurrency(Math.max(0, (parseFloat(cost) || 0) - (parseFloat(discount) || 0)))}</span></div>
                   <div><span className="text-slate-400">Alınan:</span> <span className="text-emerald-400 font-bold">{formatCurrency(parseFloat(paidAmount) || 0)}</span></div>
-                  {calculateRemaining(parseFloat(cost) || 0, parseFloat(paidAmount) || 0) >= 0 ? (
-                    <div><span className="text-slate-400">Kalan:</span> <span className="text-amber-400 font-bold">{formatCurrency(calculateRemaining(parseFloat(cost) || 0, parseFloat(paidAmount) || 0))}</span></div>
+                  {calculateRemaining(Math.max(0, (parseFloat(cost) || 0) - (parseFloat(discount) || 0)), parseFloat(paidAmount) || 0) >= 0 ? (
+                    <div><span className="text-slate-400">Kalan:</span> <span className="text-amber-400 font-bold">{formatCurrency(calculateRemaining(Math.max(0, (parseFloat(cost) || 0) - (parseFloat(discount) || 0)), parseFloat(paidAmount) || 0))}</span></div>
                   ) : (
-                    <div><span className="text-slate-400">Fazla Ödeme:</span> <span className="text-cyan-400 font-bold">{formatCurrency(-calculateRemaining(parseFloat(cost) || 0, parseFloat(paidAmount) || 0))}</span></div>
+                    <div><span className="text-slate-400">Fazla Ödeme:</span> <span className="text-cyan-400 font-bold">{formatCurrency(-calculateRemaining(Math.max(0, (parseFloat(cost) || 0) - (parseFloat(discount) || 0)), parseFloat(paidAmount) || 0))}</span></div>
                   )}
                 </div>
               </div>
@@ -2010,10 +1999,11 @@ function RepairsPageContent() {
                   <span className="text-white truncate">{p.name} <span className="text-slate-500">x{p.quantity}</span></span>
                   <span className="flex items-center gap-2 shrink-0">
                     <span className="text-amber-400">{formatCurrency(p.unitCost * p.quantity)}</span>
-                    <Button type="button" size="icon" variant="outline" className="h-6 w-6 text-red-400" onClick={() => removePart(i)}><TrashIcon className="h-3 w-3" /></Button>
+                    <Button type="button" size="icon" variant="outline" className="h-6 w-6 text-red-400" disabled={partsBusy} onClick={() => removePart(i)}><TrashIcon className="h-3 w-3" /></Button>
                   </span>
                 </div>
               ))}
+              <Input value={partSearch} onChange={e => setPartSearch(e.target.value)} placeholder="Parça adı / kodu / barkod" className="bg-slate-800 border-slate-600 text-white" />
               <div className="flex gap-2">
                 <Select value={partProductId} onValueChange={setPartProductId}>
                   <SelectTrigger className="bg-slate-800 border-slate-600 text-white flex-1 min-w-0">
@@ -2021,24 +2011,13 @@ function RepairsPageContent() {
                   </SelectTrigger>
                   <SelectContent className="bg-slate-800 border-slate-600 max-h-60">
                     {partItems.map(i => (
-                      <SelectItem key={i.id} value={i.id} className="text-white">{i.name} (stok {i.quantity})</SelectItem>
+                      <SelectItem key={i.id} value={i.id} className="text-white">{i.name}{i.supplierBarcode ? ` • ${i.supplierBarcode}` : ""} (stok {i.quantity})</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
                 <Input type="number" inputMode="numeric" min={1} value={partQty} onChange={(e) => setPartQty(e.target.value)} className="w-16 bg-slate-800 border-slate-600 text-white" />
-                <Button type="button" onClick={addPart} className="bg-emerald-600 hover:bg-emerald-700"><Plus className="h-4 w-4" /></Button>
+                <Button type="button" disabled={partsBusy} onClick={addPart} className="bg-emerald-600 hover:bg-emerald-700"><Plus className="h-4 w-4" /></Button>
               </div>
-              {selectedRepair && (selectedRepair.parts || []).length > 0 && (() => {
-                // Önerilen ücret: kullanılan parçaların SATIŞ fiyatları toplamı + işçilik %'si (parça envanterde duruyorsa). Elle uygulanır.
-                const base = (selectedRepair.parts || []).reduce((sum, pt) => sum + (stockItems.find((i) => i.id === pt.productId)?.salePrice || 0) * pt.quantity, 0)
-                const suggested = Math.round(base * (1 + defaultMarkup / 100))
-                return base > 0 ? (
-                  <div className="flex items-center justify-between gap-2 text-sm pt-1 border-t border-slate-700">
-                    <span className="text-slate-400">Önerilen ücret (parçalar + %{defaultMarkup}): <span className="text-emerald-300 font-semibold">{formatCurrency(suggested)}</span></span>
-                    <Button type="button" size="sm" variant="outline" className="border-emerald-700 text-emerald-300 h-7" onClick={() => { setCost(String(suggested)); showToast("Ücret alanına yazıldı; kaydetmek için Güncelle'ye basın.", "success") }}>Ücrete yaz</Button>
-                  </div>
-                ) : null
-              })()}
               {selectedRepair && (selectedRepair.partsCost || 0) > 0 && (
                 <div className="flex justify-between text-sm pt-1 border-t border-slate-700">
                   <span className="text-slate-400">Parça maliyeti: <span className="text-amber-400">{formatCurrency(selectedRepair.partsCost || 0)}</span></span>
@@ -2064,7 +2043,7 @@ function RepairsPageContent() {
               <Label className="text-slate-300">Notlar</Label>
               <Textarea value={notesInput} onChange={(e) => setNotesInput(e.target.value)} className="bg-slate-800 border-slate-600 text-white" />
             </div>
-            <Button onClick={handleUpdateRepair} className="w-full bg-blue-600 hover:bg-blue-700">
+            <Button disabled={partsBusy} onClick={handleUpdateRepair} className="w-full bg-blue-600 hover:bg-blue-700">
               <CheckCircle className="h-4 w-4 mr-2" />Güncelle
             </Button>
           </div>

@@ -1215,7 +1215,7 @@ Bu işlem geri alınamaz!`)) return
           )
           if (!found) {
             setSearchTerm(code)
-            showToast(`"${code}" için ürün bulunamadı. Envanterde ürünü düzenleyip "Satıcının Barkodu" alanına bu kodu ekleyebilirsiniz.`, "error")
+            showToast(`"${code}" için ürün bulunamadı. Envanterde ürünü düzenleyip "Parça Kodu / Barkod" alanına bu kodu ekleyebilirsiniz.`, "error")
             return
           }
           if (found.quantity <= 0) {
@@ -1393,6 +1393,7 @@ Bu işlem geri alınamaz!`)) return
                     />
                   ) : null}
                   <div className="text-sm font-medium text-white">{product.name}</div>
+                  {product.supplierBarcode && <div className="text-[10px] font-mono text-slate-300">{product.supplierBarcode}</div>}
                   {product.productCode && <div className="text-[10px] font-mono text-amber-400">{product.productCode}</div>}
                   <div className={`text-xs ${product.quantity <= 0 ? "text-red-400" : "text-slate-400"}`}>
                     {formatCurrency(product.salePrice)} | 📦 Stok: {product.quantity}{product.quantity <= 0 && " (tükendi)"}
