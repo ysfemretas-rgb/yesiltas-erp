@@ -1,0 +1,4 @@
+# v65 ön sürüm — yeni satış işlemi
+Bu paket tam v65 kapsamı değildir. Yeni satışın stok, borç ve kasa yazımlarını tek RPC işlemine taşır; aynı açık sepetin yeniden denenmesinde işlem kimliğini korur. Sayfa yenilemesinden sonra kimlik korunmaz. Mevcut iptal, iade, düzenleme, tahsilat, alış silme ve Next.js güvenlik güncellemesi bu pakette çözülmemiştir.
+
+84 yerel Node testi başarılı (iki yeni statik kaynak kontrolü dahil). PostgreSQL çalıştırma ve Vercel derlemesi doğrulanmadı. Önce yedek alın; canlıya yüklemeden önce SQL ve derleme doğrulaması gerekir. SQL dosyası mevcut kayıtları değiştirmez, yeni fonksiyon tanımlar. Doğru Supabase projesinde SQL Editor üzerinden çalıştırılır. Sonra değişen dosyalar GitHub'a yüklenir. Hata varsa devam etmeyin. Eski sürüme dönmek için GitHub commit'ini geri alın; yeni RPC eski sürüm tarafından kullanılmaz.

@@ -560,6 +560,7 @@ export default function SalesPage() {
   // ikinci işlem birincinin stoğunu görüp "stok yok" hatası veriyordu.
   const [savingSale, setSavingSale] = useState(false)
   const savingRef = useRef(false)
+  const saleRequestRef = useRef<{ id: string; key: string } | null>(null)
   const handleCompleteSale = async () => {
     if (savingRef.current) return
     savingRef.current = true
@@ -636,34 +637,10 @@ export default function SalesPage() {
       if (!confirm(`⚠️ ${customer.name} adlı müşterinin ${formatCurrency(riskInfo.debt)} açık borcu var (en eski ${riskInfo.ageDays} gün önce).\n\nBu satışla ${formatCurrency(remaining)} yeni borç eklenecek. Yine de devam edilsin mi?`)) return
     }
 
-    // 1) Stok ÖNCE, veritabanında kontrollü ayrılır: yetersizse işlem reddedilir ve hiçbir kayıt oluşmaz.
-    //    (İki kişi aynı anda son ürünü satamaz; satış kaydı oluşmadan stok düşmüş olmaz.)
-    const reserved: { productId: string; qty: number; name: string }[] = []
-    const rollbackStock = async () => {
-      for (const r of reserved) {
-        await adjustInventoryQuantity(r.productId, r.qty, "Satış başarısız — stok iadesi", r.name).catch((err) => console.error("Stok iadesi yapılamadı:", err))
-      }
-      fetchSelectableInventory().then(setProducts).catch(() => undefined)
-    }
-    try {
-      for (const item of cart) {
-        await adjustInventoryQuantity(item.productId, -item.quantity, "Satış", item.name, true)
-        reserved.push({ productId: item.productId, qty: item.quantity, name: item.name })
-      }
-    } catch (e) {
-      await rollbackStock()
-      showToast(e instanceof InsufficientStockError ? e.message : `Stok ayrılırken bir sorun oluştu; satış yapılmadı. (${String((e as any)?.message || e).slice(0, 160)})`, "error")
-      return
-    }
-    setProducts(prev => prev.map(p => {
-      const r = reserved.find(x => x.productId === p.id)
-      return r ? { ...p, quantity: Math.max(0, p.quantity - r.qty) } : p
-    }))
-
     // 2) Satış kaydı. Başarısız olursa ayrılan stok geri verilir.
     let sale: Sale
     try {
-      sale = await createSale({
+      const input: Omit<Sale, "id" | "saleCode"> = {
         customerId: customer.id,
         customerName: customer.name,
         customerCode: customer.customerCode,
@@ -687,64 +664,20 @@ export default function SalesPage() {
         tradeIn: tradeVal > 0 ? { name: tradeName.trim(), imei: tradeImei.trim() || undefined, value: tradeVal } : null,
         extraCost: extraCostTotal,
         extraCostNote: [commissionAmount > 0 ? `Kart komisyonu ${formatCurrency(commissionAmount)}` : "", extraCostNoteInput.trim() ? `${extraCostNoteInput.trim()} ${formatCurrency(Number(extraCostInput) || 0)}` : ""].filter(Boolean).join("; "),
-      })
+      }
+      const key = JSON.stringify(input)
+      if (!saleRequestRef.current || saleRequestRef.current.key !== key) saleRequestRef.current = { id: crypto.randomUUID(), key }
+      sale = await createSale(input, saleRequestRef.current.id, isSplit ? splitBreakdown(Number(splitCash) || 0, Number(splitCard) || 0, Number(splitTransfer) || 0) : (tradeVal > 0 ? `takas ${formatCurrency(tradeVal)} düşüldü` : ""))
     } catch (e) {
       console.error(e)
-      await rollbackStock()
-      const detail = (e as any)?.message ? ` (${String((e as any).message).slice(0, 160)})` : ""
-      showToast(`Satış kaydedilemedi; stok geri verildi.${detail}`, "error")
+      showToast(`Satış doğrulanamadı. Aynı sepetle tekrar deneyin; yeni satış açmadan önce kayıtları kontrol edin. (${String((e as any)?.message || e).slice(0,160)})`, "error")
       return
     }
-
-    let savedSale = sale
-    if (lowMarginNote) {
-      logChange("Satışlar", "created", `Düşük marjlı satış yönetici onayıyla yapıldı: ${sale.saleCode || ""} — ${customer.name}`, [], lowMarginNote)
-    }
-
-    // 3) Satışa bağlı diğer adımlar: borç, takas stoğu, kasa. Hangisi başarısız olursa kullanıcıya bildirilir.
-    const failed = await runSteps([
-      {
-        label: "müşteri borç kaydı",
-        run: async () => {
-          // fazla ödeme (remaining<0) borç oluşturmaz; müşteri o satıştan alacaklı sayılır
-          if (!isGiftSale && remaining > 0) {
-            await updateCustomerDebt(customer.id, remaining, "add", `🛒 Satış bakiyesi: ${cart.map(i => i.name).join(", ")}`, sale.id)
-          }
-        },
-      },
-      {
-        label: "takas cihazının stoğa eklenmesi",
-        run: async () => {
-          if (tradeVal <= 0) return
-          const tradeItem = await createInventoryItem({
-            name: `${tradeName.trim()} (Takas)`,
-            sku: "",
-            category: "İkinci El",
-            quantity: 1,
-            minQuantity: 0,
-            purchasePrice: tradeVal,
-            purchaseCurrency: "TRY",
-            profitMargin: 20,
-            salePrice: Math.round(tradeVal * 1.2),
-            supplier: "",
-            location: "",
-            paymentStatus: "paid",
-            paidAmount: 0,
-            imei: tradeImei.trim() || undefined,
-          } as any)
-          logStockMovement(tradeItem.id, tradeItem.name, 1, `Takas ${sale.saleCode || ""}`.trim())
-          const tradeIn: TradeIn = { name: tradeName.trim(), imei: tradeImei.trim() || undefined, value: tradeVal, productId: tradeItem.id }
-          savedSale = await updateSale(sale.id, { tradeIn })
-          setProducts(prev => [tradeItem, ...prev])
-        },
-      },
-      {
-        label: "kasa kaydı",
-        run: () => writeSaleFinance(sale.id, customer.name, cart, isGiftSale, cashPaid, isSplit ? splitBreakdown(Number(splitCash) || 0, Number(splitCard) || 0, Number(splitTransfer) || 0) : (tradeVal > 0 ? `takas ${formatCurrency(tradeVal)} düşüldü` : "")),
-      },
-    ])
-
-    setSales([savedSale, ...sales])
+    saleRequestRef.current = null
+    if (lowMarginNote) logChange("Satışlar", "created", `Düşük marjlı satış yönetici onayıyla yapıldı: ${sale.saleCode || ""} — ${customer.name}`, [], lowMarginNote)
+    setSales(prev => [sale, ...prev.filter(x => x.id !== sale.id)])
+    fetchSelectableInventory().then(setProducts).catch(console.error)
+    fetchCustomers().then(data => setCustomers(data.map(c => ({ id: c.id, customerCode: c.customerCode, name: c.name, phone: c.phone, phone1: c.phone1, phone2: c.phone2, balance: 0, totalDebt: c.totalDebt, debts: c.debts })))).catch(console.error)
 
     // Reset
     setCart([])
@@ -758,7 +691,7 @@ export default function SalesPage() {
     setTradeName(""); setTradeImei(""); setTradeValue("")
     setExtraCostInput(""); setExtraCostNoteInput("")
     setShowNewSale(false)
-    reportSteps(failed, "Satış tamamlandı.")
+    showToast("Satış tamamlandı.", "success")
   }
 
   const handleDeleteSale = async (saleId: string) => {

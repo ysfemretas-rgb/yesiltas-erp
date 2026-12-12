@@ -152,20 +152,8 @@ export async function fetchSales(): Promise<Sale[]> {
 // Sonradan eklenen (isteğe bağlı) sütunlar
 const OPTIONAL_SALE_COLUMNS = ["payments", "installment_plan", "refunds", "trade_in", "extra_cost", "extra_cost_note"]
 
-export async function createSale(input: Omit<Sale, "id" | "saleCode">): Promise<Sale> {
-  const row = toRow(input)
-  // Boş/varsayılan değerleri hiç göndermeyelim: yeni sütunlar olmasa bile sıradan satış kaydedilebilsin
-  if (Array.isArray(row.payments) && row.payments.length === 0) delete row.payments
-  if (Array.isArray(row.installment_plan) && row.installment_plan.length === 0) delete row.installment_plan
-  if (Array.isArray(row.refunds) && row.refunds.length === 0) delete row.refunds
-  if (row.trade_in === null) delete row.trade_in
-  if (!row.extra_cost) delete row.extra_cost
-  if (!row.extra_cost_note) delete row.extra_cost_note
-  let { data, error } = await supabase.from("sales").insert(row).select("*").single()
-  if (error && isMissingColumnError(error)) {
-    console.warn("Satış tablosunda yeni sütunlar eksik; bunlar olmadan kaydediliyor. SQL migrasyonlarını çalıştırın.", error.message)
-    ;({ data, error } = await supabase.from("sales").insert(stripColumns(row, OPTIONAL_SALE_COLUMNS)).select("*").single())
-  }
+export async function createSale(input: Omit<Sale, "id" | "saleCode">, requestId: string, financeNote = ""): Promise<Sale> {
+  const { data, error } = await supabase.rpc("create_sale_v65", { p_id: requestId, p_row: toRow(input), p_finance_note: financeNote })
   if (error) throw error
   const created = fromRow(data)
   logActivity("Satışlar", "created", `${created.customerName} — ${created.totalAmount.toLocaleString("tr-TR")} TL satış eklendi`)
