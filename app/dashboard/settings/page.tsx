@@ -1,5 +1,6 @@
 "use client"
 
+import { appConfirm } from "@/lib/appDialogs"
 import { fetchStockAlertOverrides, clearStockAlertOverrides } from "@/lib/stockAlertOverrides"
 import { getLastBackup, recordBackup } from "@/lib/backupStatus"
 import { backupAgeDays } from "@/lib/backupAge"
@@ -200,7 +201,7 @@ export default function SettingsPage() {
   const handleApplyMinStock = async () => {
     const cfg = normalizeStockAlertConfig(company.stockAlertGroups)
     const keep = await fetchStockAlertOverrides()
-    if (!window.confirm(`Stok uyarısı ayarı envanterdeki ürünlere uygulanacak.${keep.length ? ` Elle ayarladığınız ${keep.length} ürün (istisna) KORUNACAK.` : ""} Devam edilsin mi?`)) return
+    if (!(await appConfirm(`Stok uyarısı ayarı envanterdeki ürünlere uygulanacak.${keep.length ? ` Elle ayarladığınız ${keep.length} ürün (istisna) KORUNACAK.` : ""} Devam edilsin mi?`))) return
     setApplyingMin(true)
     try {
       const r = await applyStockAlertConfig(cfg, keep)
@@ -217,7 +218,7 @@ export default function SettingsPage() {
 
   // Stok uyarısı istisnalarını siler: sonraki "Gruplara uygula" bütün ürünleri gruba göre ayarlar
   const handleClearOverrides = async () => {
-    if (!window.confirm("Elle ayarlanmış stok uyarısı istisnaları silinecek. Bir sonraki \"Gruplara uygula\" bütün ürünleri gruplarına göre ayarlar. Devam edilsin mi?")) return
+    if (!(await appConfirm("Elle ayarlanmış stok uyarısı istisnaları silinecek. Bir sonraki \"Gruplara uygula\" bütün ürünleri gruplarına göre ayarlar. Devam edilsin mi?"))) return
     const ok = await clearStockAlertOverrides()
     if (ok) {
       setOverrideCount(0)
@@ -947,7 +948,7 @@ export default function SettingsPage() {
                         const file = e.target.files?.[0]
                         e.target.value = ""
                         if (!file) return
-                        if (!confirm(`"${file.name}" yedeği geri yüklenecek.\n\nYedekteki kayıtlar eklenir veya güncellenir (silme yapılmaz). Devam edilsin mi?`)) return
+                        if (!(await appConfirm(`"${file.name}" yedeği geri yüklenecek.\n\nYedekteki kayıtlar eklenir veya güncellenir (silme yapılmaz). Devam edilsin mi?`))) return
                         setRestoreLoading(true)
                         try {
                           const report = await restoreBackup(file)

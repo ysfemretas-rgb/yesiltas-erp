@@ -1,5 +1,6 @@
 "use client"
 
+import { appConfirm } from "@/lib/appDialogs"
 import { useEffect, useState } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
@@ -89,7 +90,7 @@ export function PaymentCalendarDialog({
   }
 
   const pay = async (p: ScheduledPayment) => {
-    if (!confirm(`"${p.title}" ödendi olarak işaretlensin mi?\n\n${money(p.amount)} kasaya gider olarak yazılacak.${p.repeat === "monthly" ? "\nBir sonraki ayın ödemesi otomatik eklenecek." : ""}`)) return
+    if (!(await appConfirm(`"${p.title}" ödendi olarak işaretlensin mi?\n\n${money(p.amount)} kasaya gider olarak yazılacak.${p.repeat === "monthly" ? "\nBir sonraki ayın ödemesi otomatik eklenecek." : ""}`))) return
     setBusy(p.id)
     try {
       await markPaymentPaid(p)
@@ -105,7 +106,7 @@ export function PaymentCalendarDialog({
   }
 
   const remove = async (p: ScheduledPayment) => {
-    if (!confirm(`"${p.title}" takvimden silinsin mi?`)) return
+    if (!(await appConfirm(`"${p.title}" takvimden silinsin mi?`))) return
     setBusy(p.id)
     try {
       await deleteScheduledPayment(p.id)

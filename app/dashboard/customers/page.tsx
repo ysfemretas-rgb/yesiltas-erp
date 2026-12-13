@@ -1,5 +1,6 @@
 "use client"
 
+import { appConfirm } from "@/lib/appDialogs"
 import { useNumberPrompt } from "@/components/NumberPrompt"
 import { saleDiscountInfo, repairDiscountInfo } from "@/lib/discountInfo"
 import { PhoneInput } from "@/components/PhoneInput"
@@ -349,7 +350,7 @@ export default function CustomersPage() {
     if (!mergeSource || !mergeTargetId) return
     const target = customers.find(c => c.id === mergeTargetId)
     if (!target) return
-    if (!confirm(`"${mergeSource.name}" müşterisinin tüm kayıtları "${target.name}" müşterisine taşınacak ve "${mergeSource.name}" silinecek.\n\nBu işlem geri alınamaz. Devam edilsin mi?`)) return
+    if (!(await appConfirm(`"${mergeSource.name}" müşterisinin tüm kayıtları "${target.name}" müşterisine taşınacak ve "${mergeSource.name}" silinecek.\n\nBu işlem geri alınamaz. Devam edilsin mi?`))) return
     try {
       const result = await mergeCustomers(mergeSource.id, mergeTargetId)
       setMergeSource(null)
@@ -451,9 +452,9 @@ export default function CustomersPage() {
   const handleDeleteCustomer = async (id: string) => {
     const customer = customers.find(c => c.id === id)
     if (customer && customer.totalDebt > 0) {
-      const confirmed = confirm(
+      const confirmed = (await appConfirm(
         `⚠️ Bu müşterinin ${customer.totalDebt.toLocaleString("tr-TR")} TL borcu var.\n\nYine de silmek istediğinize emin misiniz?\n\nNot: Satış/tamir geçmişi kaydı olarak kalmaya devam edecek, sadece müşteri kaydı silinecek.`
-      )
+      ))
       if (!confirmed) return
     }
     try {

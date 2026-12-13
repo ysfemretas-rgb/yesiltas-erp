@@ -1,5 +1,6 @@
 "use client"
 
+import { appConfirm } from "@/lib/appDialogs"
 import { StatListDialog, StatRow } from "@/components/StatListDialog"
 import { localDateStr } from "@/lib/dates"
 import { Toast, useToast } from "@/components/toast"
@@ -194,7 +195,7 @@ export default function FinancePage() {
   const handleDeleteTransaction = async (id: string) => {
     const t = transactions.find(tx => tx.id === id)
     if (!t) return
-    if (!confirm(`\u{26A0} *${t.description}* işlemini silmek istediğinize emin misiniz?\n\nBu işlem geri alınamaz!`)) return
+    if (!(await appConfirm(`\u{26A0} *${t.description}* işlemini silmek istediğinize emin misiniz?\n\nBu işlem geri alınamaz!`))) return
     try {
       await deleteTransaction(id)
       logChange("Finans", "deleted", `Kasa kaydı SİLİNDİ: ${t.description} — ${t.type === "income" ? "gelir" : "gider"} ${t.amount.toLocaleString("tr-TR")} TL (${t.date})`, [])

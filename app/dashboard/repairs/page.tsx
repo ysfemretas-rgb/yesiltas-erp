@@ -1,5 +1,6 @@
 "use client"
 
+import { appConfirm } from "@/lib/appDialogs"
 import { PartOrderDialog } from "@/components/repairs/PartOrderDialog"
 import { findWarrantyReturn } from "@/lib/repairWarranty"
 import { isSparePart } from "@/lib/productKinds"
@@ -669,7 +670,7 @@ function RepairsPageContent() {
   }
 
   const handleDeleteRepair = async (id: string) => {
-    if (confirm("Bu tamir kaydını silmek istediğinize emin misiniz?\n\n⚠️ Bu tamirden oluşan finans geliri kaydı da silinecek. Bu işlem geri alınamaz!")) {
+    if ((await appConfirm("Bu tamir kaydını silmek istediğinize emin misiniz?\n\n⚠️ Bu tamirden oluşan finans geliri kaydı da silinecek. Bu işlem geri alınamaz!"))) {
       try {
         await deleteRepair(id)
         let financeFailed = false
@@ -851,7 +852,7 @@ function RepairsPageContent() {
     const part = current[index]
     if (!part) return
     const value = savedPartValue(part)
-    if (value === null && !confirm("Eski parçanın satış fiyatı kayıtlı değil. Stok iade edilecek, ücret değişmeyecek. Ücreti elle düzenleyebilirsiniz. Devam edilsin mi?")) return
+    if (value === null && !(await appConfirm("Eski parçanın satış fiyatı kayıtlı değil. Stok iade edilecek, ücret değişmeyecek. Ücreti elle düzenleyebilirsiniz. Devam edilsin mi?"))) return
     await persistParts(current.filter((_, i) => i !== index), -(value ?? 0), "Parça çıkarıldı, stok ve ücret güncellendi.")
   }
 
@@ -893,7 +894,7 @@ function RepairsPageContent() {
     const status = statusForStage(stage)
     if ((stage === "ready" || stage === "delivered") && !qcProgress(repair.qc).complete) {
       const q = qcProgress(repair.qc)
-      if (!confirm(`Kalite kontrol listesi tamamlanmadı (${q.done}/${q.total}).\n\n"${stageLabel(stage)}" aşamasına yine de geçilsin mi?`)) return
+      if (!(await appConfirm(`Kalite kontrol listesi tamamlanmadı (${q.done}/${q.total}).\n\n"${stageLabel(stage)}" aşamasına yine de geçilsin mi?`))) return
     }
     let extraPatch: Partial<Repair> = {}
     if (stage === "delivered" && (repair.remaining || 0) > 0) {
@@ -987,7 +988,7 @@ function RepairsPageContent() {
         patch.status = "in_progress"
       }
       const currentGross = selectedRepair.cost + (selectedRepair.discount || 0)
-      if (Math.abs(currentGross - q.amount) > 0.01 && confirm(`Tamir ücreti şu an ${formatCurrency(currentGross)}. Onaylanan teklif tutarına (${formatCurrency(q.amount)}) güncellensin mi?`)) {
+      if (Math.abs(currentGross - q.amount) > 0.01 && (await appConfirm(`Tamir ücreti şu an ${formatCurrency(currentGross)}. Onaylanan teklif tutarına (${formatCurrency(q.amount)}) güncellensin mi?`))) {
         const net = Math.max(0, q.amount - (selectedRepair.discount || 0))
         patch.cost = net
         patch.remaining = selectedRepair.paymentType === "gift" ? 0 : net - selectedRepair.paid

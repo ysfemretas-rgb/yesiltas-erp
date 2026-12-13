@@ -1,5 +1,6 @@
 "use client"
 
+import { appConfirm } from "@/lib/appDialogs"
 import { PhoneInput } from "@/components/PhoneInput"
 import { StatListDialog, StatRow } from "@/components/StatListDialog"
 import { openWhatsApp } from "@/lib/whatsapp"
@@ -158,7 +159,7 @@ export default function WarrantiesPage() {
   const handleDeleteWarranty = async (id: string) => {
     const w = warranties.find(item => item.id === id)
     if (!w) return
-    if (!confirm(`\u{26A0} *${w.deviceName}* garanti kaydını silmek istediğinize emin misiniz?\n\nBu işlem geri alınamaz!`)) return
+    if (!(await appConfirm(`\u{26A0} *${w.deviceName}* garanti kaydını silmek istediğinize emin misiniz?\n\nBu işlem geri alınamaz!`))) return
     try {
       await deleteWarranty(id)
       setWarranties(warranties.filter(item => item.id !== id))

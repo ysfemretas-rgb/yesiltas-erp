@@ -1,5 +1,6 @@
 "use client"
 
+import { appConfirm } from "@/lib/appDialogs"
 import { ExpertiseFields } from "@/components/ExpertiseFields"
 import { Expertise, EMPTY_EXPERTISE, formatExpertise } from "@/lib/expertise"
 import { fetchRepairs, updateRepair, changeRepairParts, Repair } from "@/lib/repairs"
@@ -368,7 +369,7 @@ export function NewPurchaseDialog({
             notes: appendNote(withParts.notes, `✅ Parça geldi: ${parts.map((x) => `${x.name} x${x.quantity}`).join(", ")} (Alış ${purchase.code}) — ${localDateStr()}`),
           })
           notify(`Parça ${rep.repairCode || "tamire"} eklendi; tamir "Tamirde" aşamasına alındı.`, "success")
-          if (rep.phone1 && window.confirm(`Parça ${rep.repairCode || "tamire"} eklendi.\n\n${rep.customerName} müşterisine "parçanız geldi" WhatsApp mesajı gönderilsin mi?`)) {
+          if (rep.phone1 && (await appConfirm(`Parça ${rep.repairCode || "tamire"} eklendi.\n\n${rep.customerName} müşterisine "parçanız geldi" WhatsApp mesajı gönderilsin mi?`))) {
             openWhatsApp(rep.phone1, partsArrivedMessage(rep.customerName, device))
           }
         } catch (e: any) {

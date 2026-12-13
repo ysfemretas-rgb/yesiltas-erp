@@ -1,3 +1,4 @@
+import { appNotice } from "@/lib/appDialogs"
 // Ürün raf/etiket barkodu. Etikette logo, ürün adı, taranabilir barkod (Code128 — YTE-0001 gibi
 // harf+rakam içeren kodları destekler), ürün kodu ve fiyat bulunur. Barkod JsBarcode ile
 // tarayıcıda çizilir; A4 sayfaya dizilir, kesilerek kullanılır.
@@ -16,7 +17,7 @@ function formatCurrency(amount: number) {
 export function printBarcodeLabels(products: LabelProduct[], copiesPerProduct = 1) {
   const valid = products.filter(p => p.productCode)
   if (valid.length === 0) {
-    alert("Yazdırılacak ürün kodu bulunamadı. Ürünlerin kodu oluşmuş olmalı.")
+    appNotice("Yazdırılacak ürün kodu bulunamadı. Ürünlerin kodu oluşmuş olmalı.")
     return
   }
 
@@ -66,6 +67,7 @@ export function printBarcodeLabels(products: LabelProduct[], copiesPerProduct = 
   </div>
   <div id="lblOpts" class="no-print" style="display:none; margin: 0 0 10px; gap: 10px; flex-wrap: wrap; font-size: 13px;">
     <label>Etiket ölçüsü: <select id="lblSize" onchange="saveLblOpts()" style="padding:6px; border-radius:6px; border:1px solid #cbd5e1;"></select></label>
+    <label>Özel ölçü (mm): <input id="lblCustomSize" value="50x31" placeholder="80x40" style="width:90px" /></label>
     <label>Düzen: <select id="lblMode" onchange="saveLblOpts()" style="padding:6px; border-radius:6px; border:1px solid #cbd5e1;"><option value="single">Tek etiket (rulo / etiket yazıcı)</option><option value="a4">A4 sayfaya dizili</option></select></label>
     <label><input type="checkbox" id="lblLogo" onchange="saveLblOpts()" checked /> Logo ve firma adı</label>
     <label>Başlık: <select id="lblHead" onchange="saveLblOpts()" style="padding:6px; border-radius:6px; border:1px solid #cbd5e1;"><option value="plain">Sade (siyah-beyaz / termal yazıcı)</option><option value="dark">Koyu zemin (renkli yazıcı)</option></select></label>
@@ -114,7 +116,7 @@ function shareScript(labels: LabelProduct[], companyName: string, logo: string):
     function saveLblOpts() {
       var sel = document.getElementById("lblSize");
       if (sel.value === "custom") {
-        var v = prompt("Etiket ölçüsü (genişlik x yükseklik, mm). Örn: 80x40", "50x31");
+        var v = document.getElementById("lblCustomSize").value;
         var m = v && String(v).replace(",", ".").replace(/[×* ]/g, "x").match(/^([0-9.]+)x([0-9.]+)$/);
         if (m) {
           var val = parseFloat(m[1]) + "x" + parseFloat(m[2]);
@@ -235,11 +237,11 @@ function shareScript(labels: LabelProduct[], companyName: string, logo: string):
           await navigator.share({ files: files, title: "Barkod etiketleri" });
         } else {
           window.location.href = URL.createObjectURL(blobs[0]);
-          alert("Görsele uzun basıp Paylaş > Yazdır'ı seçebilirsiniz.");
+          
         }
       } catch (e) {
         if (e && e.name === "AbortError") return;
-        alert("Paylaşım açılamadı: " + (e && e.message ? e.message : e));
+        document.getElementById("iosHint").textContent = "Paylaşım açılamadı: " + (e && e.message ? e.message : e); document.getElementById("iosHint").style.display = "";
       }
     }
   `

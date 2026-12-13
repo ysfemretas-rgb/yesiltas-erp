@@ -1,5 +1,6 @@
 "use client"
 
+import { appConfirm } from "@/lib/appDialogs"
 import { ExpertiseFields } from "@/components/ExpertiseFields"
 import { Expertise, EMPTY_EXPERTISE, formatExpertise } from "@/lib/expertise"
 import { imeiLooksInvalid } from "@/lib/validation"
@@ -550,7 +551,7 @@ export default function InventoryPage() {
       showToast("Dövizle alınmış ürün yok.", "error")
       return
     }
-    if (!confirm(`${targets.length} dövizli ürünün satış fiyatı güncel kura göre (USD ${rates.USD}, EUR ${rates.EUR}) yeniden hesaplanacak.\n\nDevam edilsin mi?`)) return
+    if (!(await appConfirm(`${targets.length} dövizli ürünün satış fiyatı güncel kura göre (USD ${rates.USD}, EUR ${rates.EUR}) yeniden hesaplanacak.\n\nDevam edilsin mi?`))) return
     let changed = 0
     const updatedList = [...inventory]
     for (const item of targets) {
@@ -633,7 +634,7 @@ export default function InventoryPage() {
       showToast("Fark yok, değişiklik yapılmadı.", "success")
       return
     }
-    if (!confirm(`${diffs.length} ürünün stoğu sayım sonucuna göre düzeltilecek. Devam edilsin mi?`)) return
+    if (!(await appConfirm(`${diffs.length} ürünün stoğu sayım sonucuna göre düzeltilecek. Devam edilsin mi?`))) return
     try {
       for (const d of diffs) {
         await adjustInventoryQuantity(d.item.id, d.counted - d.item.quantity, "Sayım düzeltmesi", d.item.name)
@@ -834,8 +835,8 @@ export default function InventoryPage() {
     if (original && stockChange !== 0 && supplierName) {
       const n = Math.abs(stockChange)
       linked = stockChange < 0
-        ? confirm(`Stok ${n} adet azalıyor.\n\nBu, hatalı girilen / iade edilen alışın düzeltmesi mi?\n\nTamam: Alış kaydı ve ${supplierName} borcu da ${n} adet düşer (Alışlar ile aynı kalır).\nİptal: Sadece stok azalır (kayıp, hasar, sayım); alış kaydı ve borç DEĞİŞMEZ.`)
-        : confirm(`Stok ${n} adet artıyor.\n\nBu, tedarikçiden aldığınız ek ürün mü?\n\nTamam: Alışlar'a yeni alış kaydı eklenir ve ${supplierName} borcu artar (ödemeyi Alışlar'dan yaparsınız).\nİptal: Sadece stok artar (sayım düzeltmesi); alış kaydı ve borç DEĞİŞMEZ.`)
+        ? (await appConfirm(`Stok ${n} adet azalıyor.\n\nBu, hatalı girilen / iade edilen alışın düzeltmesi mi?\n\nTamam: Alış kaydı ve ${supplierName} borcu da ${n} adet düşer (Alışlar ile aynı kalır).\nİptal: Sadece stok azalır (kayıp, hasar, sayım); alış kaydı ve borç DEĞİŞMEZ.`))
+        : (await appConfirm(`Stok ${n} adet artıyor.\n\nBu, tedarikçiden aldığınız ek ürün mü?\n\nTamam: Alışlar'a yeni alış kaydı eklenir ve ${supplierName} borcu artar (ödemeyi Alışlar'dan yaparsınız).\nİptal: Sadece stok artar (sayım düzeltmesi); alış kaydı ve borç DEĞİŞMEZ.`))
     }
     try {
       const baseQty = Number(original?.purchasedQuantity ?? original?.quantity ?? editingItem.quantity)
@@ -868,7 +869,7 @@ export default function InventoryPage() {
             const codes = groups.map((g) => g.purchase.code).join(", ")
             const oldTxt = `${original.purchasePrice} ${original.purchaseCurrency}`
             const newTxt = `${updated.purchasePrice} ${updated.purchaseCurrency}`
-            if (confirm(`Bu ürünün alış kaydı eski fiyatla kayıtlı (${oldTxt}): ${codes}\n\nTedarikçi borcu bu kayıtlardan hesaplanır. Alış kaydı ve borç da yeni fiyata (${newTxt}) göre düzeltilsin mi?`)) {
+            if ((await appConfirm(`Bu ürünün alış kaydı eski fiyatla kayıtlı (${oldTxt}): ${codes}\n\nTedarikçi borcu bu kayıtlardan hesaplanır. Alış kaydı ve borç da yeni fiyata (${newTxt}) göre düzeltilsin mi?`))) {
               let refundTotal = 0
               for (const g of groups) {
                 const r = await correctPurchasePrices(g.purchase, g.indexes.map((index) => ({ index, unitPrice: updated.purchasePrice, currency: updated.purchaseCurrency })), rates, isFallback)
@@ -929,7 +930,7 @@ export default function InventoryPage() {
   const handleDeleteItem = async (id: string) => {
     const item = inventory.find(i => i.id === id)
     if (!item) return
-    if (!confirm(`\u{26A0} *${item.name}* ürününü silmek istediğinize emin misiniz?\n\nBu işlem geri alınamaz!`)) return
+    if (!(await appConfirm(`\u{26A0} *${item.name}* ürününü silmek istediğinize emin misiniz?\n\nBu işlem geri alınamaz!`))) return
     try {
       await deleteInventoryItem(id)
       setInventory(inventory.filter(item => item.id !== id))

@@ -1,5 +1,6 @@
 "use client"
 
+import { appConfirm } from "@/lib/appDialogs"
 import { StatListDialog, StatRow } from "@/components/StatListDialog"
 import { useEffect, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -98,7 +99,7 @@ export default function TasksPage() {
   }
 
   const handleDeleteTask = async (id: string) => {
-    if (!confirm("Bu görevi silmek istediğinize emin misiniz?")) return
+    if (!(await appConfirm("Bu görevi silmek istediğinize emin misiniz?"))) return
     try {
       await deleteTask(id)
       setTasks(tasks.filter((t) => t.id !== id))

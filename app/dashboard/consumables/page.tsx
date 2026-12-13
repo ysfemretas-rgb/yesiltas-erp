@@ -1,5 +1,6 @@
 "use client"
 
+import { appConfirm } from "@/lib/appDialogs"
 import { StatListDialog, StatRow } from "@/components/StatListDialog"
 import { localDateStr } from "@/lib/dates"
 import { Toast, useToast } from "@/components/toast"
@@ -208,7 +209,7 @@ export default function ConsumablesPage() {
   const handleDeleteItem = async (id: string) => {
     const item = consumables.find(c => c.id === id)
     if (!item) return
-    if (!confirm(`\u{26A0} *${item.name}* malzemesini silmek istediğinize emin misiniz?\n\nBu işlem geri alınamaz!`)) return
+    if (!(await appConfirm(`\u{26A0} *${item.name}* malzemesini silmek istediğinize emin misiniz?\n\nBu işlem geri alınamaz!`))) return
     try {
       await deleteConsumable(id)
       setConsumables(consumables.filter(item => item.id !== id))

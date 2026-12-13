@@ -1,5 +1,6 @@
 "use client"
 
+import { appConfirm } from "@/lib/appDialogs"
 import { StatListDialog, StatRow } from "@/components/StatListDialog"
 import { localDateStr } from "@/lib/dates"
 import { useEffect, useState } from "react"
@@ -141,7 +142,7 @@ export default function FixedAssetsPage() {
   }
 
   const handleDeleteAsset = async (id: string) => {
-    if (!confirm("Bu demirbaşı silmek istediğinize emin misiniz?")) return
+    if (!(await appConfirm("Bu demirbaşı silmek istediğinize emin misiniz?"))) return
     try {
       await deleteFixedAsset(id)
       setAssets(assets.filter(a => a.id !== id))

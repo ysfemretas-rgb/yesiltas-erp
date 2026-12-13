@@ -182,3 +182,9 @@ export async function deleteSale(id: string): Promise<void> {
   }
   logActivity("Satışlar", "deleted", `${existing?.customer_name || "Bir kayıt"} satışı silindi`)
 }
+
+export async function cancelSaleAtomic(id: string, date: string): Promise<Sale> {
+  const { data, error } = await supabase.rpc("cancel_sale_v651", { p_id: id, p_date: date })
+  if (error) throw error
+  return fromRow(data)
+}

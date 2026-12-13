@@ -1,9 +1,10 @@
+import { appNotice } from "@/lib/appDialogs"
 // Excel (.xlsx) dışa aktarma. Dosya tarayıcıda oluşturulur ve indirilir.
 import { localDateStr } from "@/lib/dates"
 
 export async function exportToExcel(fileBase: string, sheetName: string, rows: Record<string, unknown>[]) {
   if (rows.length === 0) {
-    alert("Dışa aktarılacak kayıt yok.")
+    appNotice("Dışa aktarılacak kayıt yok.")
     return
   }
   const XLSX: any = await import("xlsx")

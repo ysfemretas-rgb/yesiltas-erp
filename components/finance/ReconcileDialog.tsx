@@ -1,5 +1,6 @@
 "use client"
 
+import { appConfirm } from "@/lib/appDialogs"
 import { useEffect, useState } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
@@ -79,7 +80,7 @@ export function ReconcileDialog({
 
   const fix = async (issue: Issue) => {
     if (!issue.fix) return
-    if (!confirm(`${issue.title}\n\nKasada net etki ${issue.fix.desiredNet.toLocaleString("tr-TR")} TL olacak şekilde bir düzeltme kaydı eklenecek. Eski kayıtlar silinmez.\n\nDevam edilsin mi?`)) return
+    if (!(await appConfirm(`${issue.title}\n\nKasada net etki ${issue.fix.desiredNet.toLocaleString("tr-TR")} TL olacak şekilde bir düzeltme kaydı eklenecek. Eski kayıtlar silinmez.\n\nDevam edilsin mi?`))) return
     setFixing(issue.id)
     try {
       const diff = await syncTransactionsToNet(issue.fix.source, issue.fix.id, issue.fix.desiredNet, {

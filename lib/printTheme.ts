@@ -1,3 +1,4 @@
+import { appNotice } from "@/lib/appDialogs"
 // Tüm yazdırılan belgeler (satış fişi, tamir teslim belgesi, alım belgesi, gün sonu,
 // etiketler) için ortak "resmi belge" tasarımı: logo + firma antet bilgileri.
 // Logo, uygulamanın public klasöründeki /logo-512x512.png dosyasıdır.
@@ -152,10 +153,10 @@ async function shareDoc() {
       await navigator.share({ files: files, title: document.title || "Belge" });
     } else {
       window.location.href = URL.createObjectURL(blobs[0]);
-      alert("Görsele uzun basıp Paylaş > Yazdır'ı seçebilirsiniz.");
+      
     }
   } catch (e) {
-    if (!(e && e.name === "AbortError")) alert("Paylaşım hazırlanamadı: " + (e && e.message ? e.message : e));
+    if (!(e && e.name === "AbortError")) { var msg = document.createElement("p"); msg.textContent = "Paylaşım hazırlanamadı: " + (e && e.message ? e.message : e); msg.setAttribute("role", "alert"); document.body.prepend(msg); }
   } finally {
     if (btn) { btn.textContent = old; btn.disabled = false; }
   }
@@ -185,7 +186,7 @@ export function footerHtml(text: string, company: CompanyInfo = readCompany()): 
 export function openPrintWindow(html: string, width = 800, height = 900, autoPrintDelay = 300): boolean {
   const win = window.open("", "_blank", `width=${width},height=${height}`)
   if (!win) {
-    alert("Yazdırma penceresi açılamadı. Tarayıcınızın açılır pencere engelleyicisini kontrol edin.")
+    appNotice("Yazdırma penceresi açılamadı. Tarayıcınızın açılır pencere engelleyicisini kontrol edin.")
     return false
   }
   const shareJs = html.includes('id="btnShareDoc"') ? `<script>${DOC_SHARE_SCRIPT}</script>` : ""

@@ -1,5 +1,6 @@
 "use client"
 
+import { appPrompt, appConfirm } from "@/lib/appDialogs"
 import { fetchPurchases } from "@/lib/purchases"
 import { fetchDevicePurchases } from "@/lib/devicePurchases"
 import { extractExpertise } from "@/lib/expertise"
@@ -26,7 +27,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Search, ShoppingCart, Plus, Minus, Trash2, MessageCircle, X, UserPlus, Pencil, AlertTriangle, Package, Barcode, Printer, Ban, Shield, Download, QrCode, Eye } from "lucide-react"
 import { usePageAccess } from "@/hooks/usePageAccess"
 import { useIsManager } from "@/hooks/useIsManager"
-import { Sale, SaleItem, SalePayment, Installment, TradeIn, fetchSales, createSale, updateSale, deleteSale } from "@/lib/sales"
+import { Sale, SaleItem, SalePayment, Installment, TradeIn, fetchSales, createSale, updateSale, deleteSale, cancelSaleAtomic } from "@/lib/sales"
 import { fetchCustomers, createCustomer, addDebt, deleteDebtsBySource } from "@/lib/customers"
 import { fetchRepairs, Repair } from "@/lib/repairs"
 import { openDebtInfo } from "@/lib/customerDebt"
@@ -34,7 +35,7 @@ import { diffFields } from "@/lib/diff"
 import { logStockMovement } from "@/lib/stockMovements"
 import { logChange } from "@/lib/activityLog"
 import { validatePhone } from "@/lib/validation"
-import { createTransaction, deleteTransactionsBySource, reverseTransactionsBySource, syncTransactionsToNet } from "@/lib/finance"
+import { createTransaction, deleteTransactionsBySource, syncTransactionsToNet } from "@/lib/finance"
 import { InventoryItem, fetchSelectableInventory, adjustInventoryQuantity, createInventoryItem, findActiveImeiConflict, InsufficientStockError } from "@/lib/inventory"
 import { useExchangeRates } from "@/hooks/useExchangeRates"
 import { printSaleReceipt } from "@/lib/saleReceipt"
@@ -628,13 +629,13 @@ export default function SalesPage() {
         showToast(`${msg} Bu satışı yalnızca yönetici hesabıyla yapabilirsiniz.`, "error")
         return
       }
-      if (!confirm(`⚠️ ${msg}\n\nYönetici onayıyla yine de kaydedilsin mi?`)) return
+      if (!(await appConfirm(`⚠️ ${msg}\n\nYönetici onayıyla yine de kaydedilsin mi?`))) return
       lowMarginNote = msg
     }
 
     // Vadesi geçmiş borcu olan müşteriye yeni borç eklenecekse uyarı
     if (!isGiftSale && remaining > 0 && riskInfo && riskInfo.ageDays >= 30) {
-      if (!confirm(`⚠️ ${customer.name} adlı müşterinin ${formatCurrency(riskInfo.debt)} açık borcu var (en eski ${riskInfo.ageDays} gün önce).\n\nBu satışla ${formatCurrency(remaining)} yeni borç eklenecek. Yine de devam edilsin mi?`)) return
+      if (!(await appConfirm(`⚠️ ${customer.name} adlı müşterinin ${formatCurrency(riskInfo.debt)} açık borcu var (en eski ${riskInfo.ageDays} gün önce).\n\nBu satışla ${formatCurrency(remaining)} yeni borç eklenecek. Yine de devam edilsin mi?`))) return
     }
 
     // 2) Satış kaydı. Başarısız olursa ayrılan stok geri verilir.
@@ -698,13 +699,13 @@ export default function SalesPage() {
     const sale = sales.find(s => s.id === saleId)
     if (!sale) return
 
-    if (!confirm(`🗑️ Bu satış kaydını silmek istediğinize emin misiniz?
+    if (!(await appConfirm(`🗑️ Bu satış kaydını silmek istediğinize emin misiniz?
 
 ⚠️ Bu işlem:
 • Stokları geri ekleyecek
 • Bu satıştan oluşan borç ve finans kaydını silecek
 
-Bu işlem geri alınamaz!`)) return
+Bu işlem geri alınamaz!`))) return
 
     try {
       await deleteSale(saleId)
@@ -772,7 +773,7 @@ Bu işlem geri alınamaz!`)) return
       showToast("Bu satışın müşterisi kesin olarak bulunamadı; iade yapılamıyor.", "error")
       return
     }
-    if (!confirm(`İade edilecek tutar: ${formatCurrency(refundValue)}\n${refundMode === "cash" ? `Müşteriye nakit iade: ${formatCurrency(cashRefund)}` : "Fark müşteri bakiyesine yazılır"}\n\nOnaylıyor musunuz?`)) return
+    if (!(await appConfirm(`İade edilecek tutar: ${formatCurrency(refundValue)}\n${refundMode === "cash" ? `Müşteriye nakit iade: ${formatCurrency(cashRefund)}` : "Fark müşteri bakiyesine yazılır"}\n\nOnaylıyor musunuz?`))) return
 
     const refund = { date: localDateStr(), mode: refundMode, amount: refundValue, items: lines.map(l => ({ name: l.it.name, quantity: l.q })) }
     let updated: Sale
@@ -867,37 +868,34 @@ Bu işlem geri alınamaz!`)) return
     }
   }
 
+  const cancelBusy = useRef(false)
   const handleCancelSale = async (saleId: string) => {
+    if (cancelBusy.current) return
+    cancelBusy.current = true
+    try {
     const sale = sales.find(s => s.id === saleId)
     if (!sale || sale.status === "cancelled") return
 
-    if (!confirm(`🚫 Bu satış iptal / iade edilsin mi?
+    if (!(await appConfirm(`🚫 Bu satış iptal / iade edilsin mi?
 
 • Ürünler stoğa geri eklenir
 • Bu satışın borcu kapatılır
 • Kasaya ters kayıt yazılır (geçmiş kayıtlar silinmez)
-• Satış kaydı "İptal" olarak listede kalır`)) return
+• Satış kaydı "İptal" olarak listede kalır`))) return
 
-    const reason = window.prompt("İptal nedeni (opsiyonel, kayda geçer):", "")
+    const reason = (await appPrompt("İptal nedeni (opsiyonel, kayda geçer):", ""))
     if (reason === null) return
 
     try {
-      await updateSale(saleId, { status: "cancelled" })
+      const updated = await cancelSaleAtomic(saleId, localDateStr())
+      setSales(prev => prev.map(s => s.id === saleId ? updated : s))
+      fetchSelectableInventory().then(setProducts).catch(console.error)
+      logChange("Satışlar", "updated", `Satış ${sale.saleCode || ""} İPTAL EDİLDİ`, [], reason.trim() || undefined)
+      showToast("Satış iptal edildi. Güncel stok ve kasa için sayfayı yenileyin.", "success")
     } catch (e: any) {
-      console.error(e)
       showToast(e?.message || "Satış iptal edilemedi.", "error")
-      return
     }
-    logChange("Satışlar", "updated", `Satış ${sale.saleCode || ""} İPTAL EDİLDİ (${sale.customerName}, ${sale.totalAmount.toLocaleString("tr-TR")} TL)`, [], reason.trim() || undefined)
-    setSales(sales.map(s => s.id === saleId ? { ...s, status: "cancelled" as const } : s))
-
-    const failed = await runSteps([
-      { label: "stok iadesi", run: () => applyStockDeltas(sale.items.map(item => ({ productId: item.productId, delta: item.quantity })), `Satış iptali ${sale.saleCode || ""}`.trim()) },
-      { label: "takas cihazı stoğu", run: () => removeTradeInStock(sale) },
-      { label: "müşteri borç kaydı", run: () => deleteDebtsBySource("sale", saleId) },
-      { label: "kasa ters kaydı", run: () => reverseTransactionsBySource("sale", saleId, { label: `Satış iptali ${sale.saleCode || ""}: ${sale.customerName}`.trim(), customer: sale.customerName, date: localDateStr() }) },
-    ])
-    reportSteps(failed, "Satış iptal edildi, stok geri eklendi.")
+    } finally { cancelBusy.current = false }
   }
 
   const openEditSale = (sale: Sale) => {

@@ -1,5 +1,6 @@
 "use client"
 
+import { appConfirm } from "@/lib/appDialogs"
 import { useNumberPrompt } from "@/components/NumberPrompt"
 import { getStockAlertConfig, desiredMinQuantity } from "@/lib/stockAlerts"
 import { useEffect, useMemo, useState } from "react"
@@ -173,7 +174,7 @@ export default function PurchasesPage() {
     if (!(price >= 0) || fixPrice.trim() === "") return showToast("Geçerli bir fiyat girin.", "error")
     const line = detail.items[fix.index]
     if (price === line.unitPrice && fixCur === line.currency) { setFix(null); return }
-    if (!confirm(`${line.name}\nEski: ${line.unitPrice.toLocaleString("tr-TR")} ${line.currency}  →  Yeni: ${price.toLocaleString("tr-TR")} ${fixCur}\n\nAlış toplamı ve tedarikçi borcu buna göre güncellenir. Devam edilsin mi?`)) return
+    if (!(await appConfirm(`${line.name}\nEski: ${line.unitPrice.toLocaleString("tr-TR")} ${line.currency}  →  Yeni: ${price.toLocaleString("tr-TR")} ${fixCur}\n\nAlış toplamı ve tedarikçi borcu buna göre güncellenir. Devam edilsin mi?`))) return
     setFixSaving(true)
     try {
       const r = await correctPurchasePrices(detail, [{ index: fix.index, unitPrice: price, currency: fixCur }], rates, isFallback)
@@ -223,7 +224,7 @@ export default function PurchasesPage() {
     if (!(q >= 1)) return showToast("Adet en az 1 olmalı. Alışın tamamını kaldırmak için 'Alışı Sil'i kullanın.", "error")
     if (q === line.quantity) { setQtyFix(null); return }
     const diff = q - line.quantity
-    if (!confirm(`${line.name}\nEski adet: ${line.quantity}  →  Yeni adet: ${q}\n\n${diff < 0 ? `Stok ${-diff} adet düşer, alış toplamı ve tedarikçi borcu azalır.` : `Stok ${diff} adet artar, alış toplamı ve tedarikçi borcu artar.`}\n\nDevam edilsin mi?`)) return
+    if (!(await appConfirm(`${line.name}\nEski adet: ${line.quantity}  →  Yeni adet: ${q}\n\n${diff < 0 ? `Stok ${-diff} adet düşer, alış toplamı ve tedarikçi borcu azalır.` : `Stok ${diff} adet artar, alış toplamı ve tedarikçi borcu artar.`}\n\nDevam edilsin mi?`))) return
     setQtySaving(true)
     try {
       const r = await changePurchaseLineQuantity(detail, qtyFix.index, q)
@@ -242,7 +243,7 @@ export default function PurchasesPage() {
   }
   const doDelete = async (p: Purchase) => {
     if (deleting) return
-    if (!confirm(`${p.code} • ${p.partyName}\nToplam ${money(p.total)} (ödenen ${money(p.paid)})\n\nBu alış SİLİNECEK:\n• Ürünler stoktan düşer\n• Tedarikçi borcu bu alış kadar azalır\n• Ödenen tutar kasaya "Tedarikçi İadesi" geliri olarak yazılır\n\nDevam edilsin mi?`)) return
+    if (!(await appConfirm(`${p.code} • ${p.partyName}\nToplam ${money(p.total)} (ödenen ${money(p.paid)})\n\nBu alış SİLİNECEK:\n• Ürünler stoktan düşer\n• Tedarikçi borcu bu alış kadar azalır\n• Ödenen tutar kasaya "Tedarikçi İadesi" geliri olarak yazılır\n\nDevam edilsin mi?`))) return
     setDeleting(true)
     try {
       const r = await deletePurchase(p)

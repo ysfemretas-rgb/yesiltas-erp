@@ -1,3 +1,4 @@
+import { appNotice } from "@/lib/appDialogs"
 // Müşteri / satış / tamir / ürün etiketleri: logo + kod yazısı + barkod (Code128) + karekod.
 // Karekod dış bir siteye bağımlı değil, tarayıcıda üretilir. Barkod USB/Bluetooth okuyucularla,
 // karekod telefon kamerasıyla okutulur (giriş gerekir; giriş yoksa önce giriş sayfası açılır).
@@ -52,7 +53,7 @@ interface LabelOptions {
 
 export async function printRecordLabel(opts: LabelOptions) {
   if (!opts.code) {
-    alert("Bu kaydın henüz kodu yok. Kodlar kayıt oluşturulunca otomatik atanır; sayfayı yenileyip tekrar deneyin.")
+    appNotice("Bu kaydın henüz kodu yok. Kodlar kayıt oluşturulunca otomatik atanır; sayfayı yenileyip tekrar deneyin.")
     return
   }
   const company = readCompany()
