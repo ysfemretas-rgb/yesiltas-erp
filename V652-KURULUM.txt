@@ -1,0 +1,9 @@
+YEŞİLTAŞ ERP v65.2 — SINIRLI ÖN SÜRÜM
+1. Güncel, açılabilir yedek alın. Ayrı test ortamı önerilir.
+2. Doğru Supabase projesinde (bfhbajzezrucqsgnhuyq) supabase-v65.2-test-cleanup.sql ve ardından supabase-v65.2-trade-cancel.sql dosyalarını ayrı ayrı çalıştırın.
+3. app, components, lib, public klasörlerini mevcut v65.1 proje köküne kopyalayın. GitHub Desktop commit/push ve Vercel derleme kontrolü.
+4. Ayarlar > Sistem > Test Verileri Yönetimi > Test kayıtlarını tara. Eski test için beklenen 1 müşteri, 3 ürün, 8 satış, 14 kasa hareketi, net 0 TL. Fark varsa silmeyin.
+5. Test satış verilerini temizle > uygulama içi onay. Yenileyin ve mutabakatı kontrol edin.
+SQL fonksiyonu yönetici oturumu gerektirir; SQL Editor'de doğrudan auth.uid() olmadan çağırmayın.
+Kapsam: iptal edilmiş satışlar ve doğrulanmış bağlı kayıtlar. Servis/alış/tahsilat bağlantısı varsa durur. Gelecek satış testlerinde müşteri adı TEST, notu ERP_TEST_V652; ürün adı TEST, parça kodu/barkodu ERP_TEST_V652. Takas adı TEST. Gerçek kayıt kullanmayın. Bu işaretler elle girilir; otomatik tüm modül işaretleme henüz yok.
+Yedekler, güvenlik logları, diğer modüller, harici dosyalar temizlenmez. Tahsilat/iade atomikliği ve Next.js güncellemesi bu pakette yok. PostgreSQL ve Vercel derlemesi burada çalıştırılmadı; mevcut 84 birim testi geçti, yeni SQL için kanıt değildir.

@@ -4,6 +4,7 @@ import { appConfirm } from "@/lib/appDialogs"
 import { fetchStockAlertOverrides, clearStockAlertOverrides } from "@/lib/stockAlertOverrides"
 import { getLastBackup, recordBackup } from "@/lib/backupStatus"
 import { backupAgeDays } from "@/lib/backupAge"
+import TestCleanup from "@/components/settings/TestCleanup"
 import { APP_VERSION, APP_VERSION_DATE } from "@/lib/version"
 import { subscribeToPush, isPushSubscribed } from "@/lib/push"
 import { applyStockAlertConfig } from "@/lib/inventory"
@@ -819,6 +820,7 @@ export default function SettingsPage() {
 
           {/* Sistem Ayarları */}
           <TabsContent value="system" className="space-y-4">
+            <TestCleanup />
             <Card className="bg-slate-800 border-slate-700">
               <CardHeader>
                 <CardTitle className="text-white flex items-center gap-2">
