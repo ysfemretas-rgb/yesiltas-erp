@@ -173,6 +173,7 @@ export default function ConsumablesPage() {
         purchasePrice: Number(newItem.purchasePrice) || 0,
         purchaseCurrency: newItem.purchaseCurrency || "TRY",
         supplier: newItem.supplier || "",
+        notes: newItem.notes || "",
         lastRestocked: localDateStr(),
       })
       setConsumables([item, ...consumables])
@@ -430,6 +431,10 @@ export default function ConsumablesPage() {
               <div className="space-y-2">
                 <label className="text-sm font-medium text-slate-300">Tedarikçi</label>
                 <SupplierSelect suppliers={suppliers} value={newItem.supplier || ""} onChange={(v) => setNewItem({ ...newItem, supplier: v })} />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-slate-300">Not</label>
+                <Input value={newItem.notes || ""} onChange={(e) => setNewItem({ ...newItem, notes: e.target.value })} className="bg-slate-800 border-slate-600 text-white" />
               </div>
               <Button onClick={handleAddItem} className="w-full bg-blue-600 hover:bg-blue-700">
                 <Save className="mr-2 h-4 w-4" />Kaydet
@@ -829,6 +834,10 @@ export default function ConsumablesPage() {
               <div className="space-y-2">
                 <label className="text-sm font-medium text-slate-300">Tedarikçi</label>
                 <SupplierSelect suppliers={suppliers} value={editingItem.supplier || ""} onChange={(v) => setEditingItem({ ...editingItem, supplier: v })} />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-slate-300">Not</label>
+                <Input value={editingItem.notes || ""} onChange={(e) => setEditingItem({ ...editingItem, notes: e.target.value })} className="bg-slate-800 border-slate-600 text-white" />
               </div>
               <Button onClick={handleUpdateItem} className="w-full bg-blue-600 hover:bg-blue-700">
                 <Save className="mr-2 h-4 w-4" />Güncelle

@@ -7,3 +7,5 @@ test("marked records enable cleanup",()=>{assert.equal(hasTestRecords({tasks:1})
 test("appointment scan enables cleanup",()=>{assert.equal(hasTestRecords({appointments:1}),true);assert.equal(hasTestRecords({appointments:0}),false)})
 
 test("supplier scan enables cleanup",()=>{assert.equal(hasTestRecords({suppliers:1}),true);assert.equal(hasTestRecords({suppliers:0}),false)})
+
+test("asset and consumable counters",()=>{assert.equal(hasTestRecords({fixed_assets:1}),true);assert.equal(hasTestRecords({consumables:1}),true);assert.equal(hasTestRecords({fixed_assets:0,consumables:0}),false)})

@@ -10,6 +10,7 @@ export interface Consumable {
   unit: string
   purchasePrice: number
   purchaseCurrency: "TRY" | "USD" | "EUR"
+  notes?: string
   supplier: string
   lastRestocked: string
 }
@@ -24,6 +25,7 @@ function fromRow(row: any): Consumable {
     unit: row.unit ?? "adet",
     purchasePrice: Number(row.unit_price) || 0,
     purchaseCurrency: (row.purchase_currency as Consumable["purchaseCurrency"]) ?? "TRY",
+    notes: row.notes ?? "",
     supplier: row.supplier ?? "",
     lastRestocked: row.last_restocked ?? "",
   }
@@ -38,6 +40,7 @@ function toRow(c: Partial<Consumable>) {
   if (c.unit !== undefined) row.unit = c.unit
   if (c.purchasePrice !== undefined) row.unit_price = c.purchasePrice
   if (c.purchaseCurrency !== undefined) row.purchase_currency = c.purchaseCurrency
+  if (c.notes !== undefined) row.notes = c.notes
   if (c.supplier !== undefined) row.supplier = c.supplier
   if (c.lastRestocked !== undefined) row.last_restocked = c.lastRestocked || null
   return row
