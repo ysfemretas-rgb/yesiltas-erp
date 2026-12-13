@@ -5,3 +5,5 @@ test("empty scan disables cleanup",()=>{assert.equal(hasTestRecords(null),false)
 test("marked records enable cleanup",()=>{assert.equal(hasTestRecords({tasks:1}),true);assert.equal(hasTestRecords({sales:2}),true);assert.equal(hasTestRecords({net:100}),false)})
 
 test("appointment scan enables cleanup",()=>{assert.equal(hasTestRecords({appointments:1}),true);assert.equal(hasTestRecords({appointments:0}),false)})
+
+test("supplier scan enables cleanup",()=>{assert.equal(hasTestRecords({suppliers:1}),true);assert.equal(hasTestRecords({suppliers:0}),false)})
