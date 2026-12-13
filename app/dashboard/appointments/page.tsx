@@ -76,6 +76,7 @@ export default function AppointmentsPage() {
   const [isNewCustomerOpen, setIsNewCustomerOpen] = useState(false)
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [editingAppointment, setEditingAppointment] = useState<Appointment | null>(null)
+  const [standalone, setStandalone] = useState(false)
   const [newAppointment, setNewAppointment] = useState<Partial<Appointment>>({
     date: localDateStr(),
     time: "09:00",
@@ -187,8 +188,8 @@ export default function AppointmentsPage() {
 
   const validateAppointment = (appt: Partial<Appointment>) => {
     const missing: string[] = []
-    // customerId veritabanında saklanmadığı için kayıtlı randevularda boş gelir; ad varsa müşteri sayılır
-    if (!appt.customerId && !appt.customerName) missing.push("Müşteri")
+    // Bağımsız veya eski randevularda müşteri bağlantısı yerine ad yeterlidir.
+    if (!appt.customerId && !appt.customerName?.trim()) missing.push("Müşteri")
     if (!appt.date) missing.push("Tarih")
     if (!appt.time) missing.push("Saat")
     if (missing.length > 0) {
@@ -199,19 +200,20 @@ export default function AppointmentsPage() {
   }
 
   const handleAddAppointment = async () => {
+    if (standalone && !isManager) return
     if (!validateAppointment(newAppointment)) return
 
     const customer = customers.find(c => c.id === newAppointment.customerId)
-    if (!customer) {
+    if (!customer && !(isManager && standalone && newAppointment.customerName?.trim())) {
       showToast("Müşteri bulunamadı!", "error")
       return
     }
 
     try {
       const appointment = await createAppointment({
-        customerId: customer.id,
-        customerName: customer.name,
-        customerPhone: customer.phone || customer.phone1 || "",
+        customerId: standalone ? "" : customer!.id,
+        customerName: standalone ? newAppointment.customerName!.trim() : customer!.name,
+        customerPhone: standalone ? "" : customer!.phone || customer!.phone1 || "",
         date: newAppointment.date || localDateStr(),
         time: newAppointment.time || "09:00",
         service: newAppointment.service || services[0],
@@ -226,6 +228,7 @@ export default function AppointmentsPage() {
         status: "scheduled",
         service: services[0]
       })
+      setStandalone(false)
       setIsNewAppointmentOpen(false)
       showToast("Randevu eklendi.", "success")
     } catch (e) {
@@ -375,8 +378,9 @@ export default function AppointmentsPage() {
             </DialogHeader>
             <div className="grid gap-4 py-4">
               <div className="space-y-2">
-                <label className="text-sm font-medium text-slate-300">Müşteri <span className="text-red-400">*</span></label>
-                <div className="flex gap-2">
+                {isManager && <label className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={standalone} onChange={e => { setStandalone(e.target.checked); setNewAppointment(a => ({...a, customerId: "", customerName: "", customerPhone: ""})) }} /> Müşteri bağlantısız randevu</label>}
+                <label className="text-sm font-medium text-slate-300">{standalone ? "Randevu adı" : "Müşteri"} <span className="text-red-400">*</span></label>
+                {standalone ? <Input value={newAppointment.customerName || ""} onChange={e => setNewAppointment({...newAppointment, customerName: e.target.value})} placeholder="Randevu adı" className="bg-slate-800 border-slate-700 text-white" /> : <div className="flex gap-2">
                   <div className="flex-1 min-w-0">
                     <CustomerPicker
                       customers={customers as any}
@@ -392,7 +396,7 @@ export default function AppointmentsPage() {
                   >
                     <UserPlus className="h-4 w-4" />
                   </Button>
-                </div>
+                </div>}
               </div>
 
               <div className="grid grid-cols-2 gap-4">

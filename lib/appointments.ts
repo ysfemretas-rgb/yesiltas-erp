@@ -13,13 +13,11 @@ export interface Appointment {
   notes: string
 }
 
-// Not: customerId, veritabanında saklanmıyor; sadece seçim anında kullanılan
-// geçici bir alandır. Asıl gösterilecek bilgi (customerName, customerPhone)
-// ayrıca saklanıyor, bu yüzden randevu geçmişi customerId olmadan da eksiksiz görünür.
+// Eski randevularda müşteri bağlantısı boş olabilir; yeni kayıtlar bağlantıyı saklar.
 function fromRow(row: any): Appointment {
   return {
     id: row.id,
-    customerId: "",
+    customerId: row.customer_id ?? "",
     customerName: row.customer_name ?? "",
     customerPhone: row.customer_phone ?? "",
     date: row.appointment_date ?? "",
@@ -32,6 +30,7 @@ function fromRow(row: any): Appointment {
 
 function toRow(a: Partial<Appointment>) {
   const row: Record<string, unknown> = {}
+  if (a.customerId !== undefined && a.customerId !== "") row.customer_id = a.customerId
   if (a.customerName !== undefined) row.customer_name = a.customerName
   if (a.customerPhone !== undefined) row.customer_phone = a.customerPhone
   if (a.date !== undefined) row.appointment_date = a.date || null
@@ -77,7 +76,7 @@ export async function fetchAppointments(): Promise<Appointment[]> {
 }
 
 export async function createAppointment(input: Omit<Appointment, "id">): Promise<Appointment> {
-  const { data, error } = await supabase.from("appointments").insert(toRow(input)).select("*").single()
+  const { data, error } = await supabase.from("appointments").insert({ ...toRow(input), customer_id: input.customerId || null }).select("*").single()
   if (error) throw error
   const created = fromRow(data)
   logActivity("Randevular", "created", `${created.customerName} — ${created.date} randevusu eklendi`)

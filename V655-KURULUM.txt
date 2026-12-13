@@ -1,0 +1,3 @@
+Yeşiltaş ERP v65.5 — Randevu düzeltmesi
+Önce güncel yedek alın. v65.4 üzerine app, lib ve public klasörlerini kopyalayın, GitHub üzerinden gönderin. Yeni SQL gerekmez; v65.4 SQL fonksiyonu kurulu olmalıdır. Vercel derlemesini doğrulayın.
+Yönetici Yeni Randevu formunda Müşteri bağlantısız randevu seçeneğini kullanabilir. Yeni müşteri bağlantılı randevular artık customer_id alanını saklar; eski kayıtlar değiştirilmez. Bu bağlantı müşteri silme sırasında mevcut FK kısıtını devreye sokabilir. Önce test ortamında doğrulayın. Canlı PostgreSQL, tam TypeScript tip kontrolü ve Vercel derlemesi yapılmadı. Mevcut finansal modüller değiştirilmedi.
