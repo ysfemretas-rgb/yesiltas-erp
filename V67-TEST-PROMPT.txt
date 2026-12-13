@@ -1,0 +1,8 @@
+Yeşiltaş ERP v67 güvenlik ön sürümünü Chrome Çalışma modunda tek oturumda test et. Önce v67 sürümünü, güncel yedek indirmesini ve başlangıç işletme değerlerini doğrula. İlk tarama sıfır değilse dur. Canlıda yalnız bu oturumda oluşturulan bağımsız, finansal etkisi olmayan görev kayıtlarına yazma izni vardır.
+1. TEST başlıklı, ERP_TEST_V652 açıklamalı görev ve TEST başlıklı KONTROL açıklamalı görev oluştur. Personel atama, bildirim gönderme.
+2. Tara; yalnız bir görev bulunmalı. Sayfa içi onayı aç ve İptal et; iki görev korunmalı.
+3. Yeniden tara; ardından ikinci sekmede yalnız kendi KONTROL görevini düzenleyip açıklamasını KONTROL2 yap. İlk sekmede tekrar taramadan temizlemeyi onayla. Sunucu taramanın eskidiğini söylemeli; iki kayıt da korunmalı. Başka sonuç varsa dur.
+4. Yeniden tara; yalnız bir işaretli görev bulunuyorsa temizle. İşaretli görev silinmeli, KONTROL2 korunmalı. KONTROL2 görevini kimliği kesin ise normal arayüzden sil. Son tarama sıfır ve buton pasif olmalı.
+5. Başlangıç/bitiş işletme değerlerini karşılaştır; tüm sayfaları salt okunur kontrol et. Gerçek kayıt, finans, stok, SQL, ayar, kod ve yedek geri yükleme işlemi yapma. Beklenmeyen sonuçta dur; zaman aşımında yazmayı tekrarlama, önce sonucu oku.
+6. Ayrı test ortamı varsa ve canlıdan bağımsızlığı kesin doğrulanmışsa satış, alış, tahsilat, iade, çift istek, rollback, yetki ve geri yükleme testlerini ayrıca yap; yoksa test edilmedi olarak raporla. Canlıda bu testleri yapma.
+Tek Türkçe PDF raporu oluştur: Yesiltas_ERP_v67_Test_Raporu.pdf. Ekran görüntüleri, başlangıç/bitiş değerleri, başarılı/başarısız/test edilmedi ayrımı ve kalan kayıtları ekle.
