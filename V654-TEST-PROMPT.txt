@@ -1,0 +1,8 @@
+Yeşiltaş ERP v65.4 testini gerçekleştir. Önce sürümü doğrula. Canlı ortamda yalnızca salt okunur kontrol yap; veri değiştiren senaryoları ayrı Supabase test projesinde çalıştır. Vercel Preview tek başına ayrı veritabanı kanıtı değildir.
+1. Tarama sıfırsa Temizle pasif olmalı.
+2. Ayrı test ortamında müşteri bağlantısı olmayan iki randevu oluştur: müşteri adı TEST, notları sırasıyla ERP_TEST_V652 ve KONTROL. Form bunu desteklemiyorsa zorlamadan raporla. Bildirim gönderme.
+3. Tarama yalnız işaretli randevuyu saymalı. Vazgeç iki kaydı da korumalı.
+4. Başka kayıt yoksa temizle; yalnız işaretli randevu silinmeli. Kontrol kaydını normal arayüzden kaldır. Yenile, sıfır tarama ve pasif düğmeyi doğrula.
+5. Önceki görev ve satış temizliği regresyonunu ayrı ortamda doğrula. Gerçek kayıtları değiştirme. Kasa, borç, stok başlangıç ve bitiş değerlerini karşılaştır.
+6. Bağlı randevu veya bildirim/hareket varsa temizliğin durduğunu ayrı ortamda doğrula. SQL rollback, yetki ve eşzamanlılık doğrulanmadıysa başarılı sayma.
+Türkçe PDF raporu oluştur. Kod veya SQL ayarlarını değiştirme.

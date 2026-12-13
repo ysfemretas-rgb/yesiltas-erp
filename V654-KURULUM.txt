@@ -1,0 +1,7 @@
+v65.4 sınırlı güncelleme (v65.3 üzerine)
+Önce ayrı Supabase test projesi ve Vercel test dağıtımı kullanın. Güncel yedek alın.
+SQL Editor: supabase-v65.4-test-cleanup.sql çalıştırın. Önceki v652/v653 fonksiyonları gereklidir.
+components, lib, public, tests klasörlerini proje köküne birleştirip GitHub test dalına gönderin.
+Vercel derlemesini ve test promptunu doğrulayın. Canlı veritabanında SQL doğrulanmadı.
+Geri dönüş: v65.3 dosyalarını geri yükleyin; yeni RPC kullanılmaz. Silinen veri otomatik geri gelmez.
+Kapsam: mevcut satış/görev temizliği ve müşteri bağlantısı olmayan işaretli randevu. Finansal modüller, otomatik UUID işaretleme ve Next.js güncellemesi dahil değildir. Randevu formu bağımsız kayıt desteklemiyorsa test edilemedi olarak raporlayın.
