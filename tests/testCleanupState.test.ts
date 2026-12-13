@@ -1,0 +1,5 @@
+import test from "node:test"
+import assert from "node:assert/strict"
+import { hasTestRecords } from "../lib/testCleanupState.ts"
+test("empty scan disables cleanup",()=>{assert.equal(hasTestRecords(null),false);assert.equal(hasTestRecords({customers:0,tasks:0,deleted:false}),false)})
+test("marked records enable cleanup",()=>{assert.equal(hasTestRecords({tasks:1}),true);assert.equal(hasTestRecords({sales:2}),true);assert.equal(hasTestRecords({net:100}),false)})

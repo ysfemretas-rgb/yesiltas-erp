@@ -1,0 +1,8 @@
+V65.3 SINIRLI ÖN SÜRÜM — v65.2 üzerine.
+1. Güncel yedek alın. Önce ayrı test ortamında deneyin.
+2. supabase-v65.3-test-cleanup.sql dosyasını SQL Editor'da çalıştırın. v65.2 SQL fonksiyonu kurulu olmalıdır.
+3. components, lib, public ve tests klasörlerini proje köküne birleştirin. Commit ve Push yapın.
+4. Vercel derlemesini doğrulayın. Ayarlar > Sistem > Test Verileri Yönetimi bölümünü açın.
+5. Test promptunu uygulayın.
+Kapsam: mevcut satış temizliği, açıkça işaretli görevler, sıfır taramada pasif düğme. TEST adı tek başına silme ölçütü değildir. ERP_TEST_V652 sabit işareti korunmuştur.
+Kapsam dışı: diğer modüllerin otomatik işaretlenmesi/temizliği, tahsilat, kısmi iade, Next.js yükseltmesi, takas düzeltmesinin yeni testi. Denetim kayıtları ve yedekler korunur. SQL canlıda çalıştırılmadı, tam Vercel derlemesi yapılmadı.
