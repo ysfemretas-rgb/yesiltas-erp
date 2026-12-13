@@ -147,7 +147,7 @@ export default function ConsumablesPage() {
       category: String(r.category || "Diğer"),
       currentStock: Number(r.currentStock) || 0,
       // Excel'de Min. Stok 0 yazılırsa 0 kalır (eskiden "0 || 10" yüzünden 10'a dönüyordu); boşsa 10
-      minStock: Number.isNaN(Number(r.minStock)) ? 10 : Number(r.minStock),
+      minStock: r.minStock == null || String(r.minStock).trim() === "" || !Number.isFinite(Number(r.minStock)) ? 10 : Number(r.minStock),
       unit: String(r.unit || "Adet"),
       purchasePrice: Number(r.purchasePrice) || 0,
       purchaseCurrency: validCurrency(r.purchaseCurrency),
@@ -168,7 +168,7 @@ export default function ConsumablesPage() {
         name: newItem.name,
         category: newItem.category === "__new__" ? (customCategory.trim() || "Diğer") : (newItem.category || "Diğer"),
         currentStock: Number(newItem.currentStock) || 0,
-        minStock: Number(newItem.minStock) || 10,
+        minStock: Number(newItem.minStock ?? 10),
         unit: newItem.unit || "Adet",
         purchasePrice: Number(newItem.purchasePrice) || 0,
         purchaseCurrency: newItem.purchaseCurrency || "TRY",
@@ -362,7 +362,7 @@ export default function ConsumablesPage() {
                   <label className="text-sm font-medium text-slate-300">Mevcut Stok</label>
                   <Input
                     type="number"
-                    value={newItem.currentStock || ""}
+                    value={newItem.currentStock ?? ""}
                     onChange={(e) => setNewItem({ ...newItem, currentStock: Number(e.target.value) })}
                     className="bg-slate-800 border-slate-600 text-white"
                   />
@@ -371,7 +371,7 @@ export default function ConsumablesPage() {
                   <label className="text-sm font-medium text-slate-300">Min. Stok</label>
                   <Input
                     type="number" inputMode="numeric"
-                    value={newItem.minStock || ""}
+                    value={newItem.minStock ?? ""}
                     onChange={(e) => setNewItem({ ...newItem, minStock: Number(e.target.value) })}
                     className="bg-slate-800 border-slate-600 text-white"
                   />

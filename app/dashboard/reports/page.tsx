@@ -569,7 +569,7 @@ export default function ReportsPage() {
   return (
     <div className="min-h-screen bg-slate-900 text-slate-100 p-6">
       {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
-      <div className="max-w-7xl mx-auto space-y-6">
+      <div className="max-w-7xl min-w-0 w-full mx-auto space-y-6">
         {/* Başlık */}
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
@@ -620,7 +620,7 @@ export default function ReportsPage() {
                 <Calendar className="w-4 h-4" />
                 <span>Tarih Aralığı:</span>
               </div>
-              <div className="flex flex-col sm:flex-row gap-3 flex-1">
+              <div className="flex flex-col sm:flex-row gap-3 flex-1 min-w-0 w-full">
                 <Input
                   type="date"
                   value={dateRange.start}
@@ -847,7 +847,7 @@ export default function ReportsPage() {
 
         {/* Tab'lar */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="bg-slate-800 border-slate-700">
+          <TabsList className="bg-slate-800 border-slate-700 flex flex-wrap h-auto w-full justify-start sm:w-auto">
             <TabsTrigger value="overview" className="data-[state=active]:bg-blue-600">Genel Bakış</TabsTrigger>
             <TabsTrigger value="services" className="data-[state=active]:bg-blue-600">Hizmetler</TabsTrigger>
             <TabsTrigger value="customers" className="data-[state=active]:bg-blue-600">Müşteriler</TabsTrigger>
