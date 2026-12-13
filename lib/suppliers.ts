@@ -10,6 +10,7 @@ export interface Supplier {
   phone: string
   email: string
   address: string
+  notes?: string
   category: string
   rating: number
   status: "active" | "inactive"
@@ -27,6 +28,7 @@ function fromRow(row: any): Supplier {
     phone: row.phone ?? "",
     email: row.email ?? "",
     address: row.address ?? "",
+    notes: row.notes ?? "",
     category: row.category ?? "Diğer",
     rating: row.rating ?? 5,
     status: (row.status as "active" | "inactive") ?? "active",
@@ -43,6 +45,7 @@ function toRow(s: Partial<Supplier>) {
   if (s.phone !== undefined) row.phone = s.phone
   if (s.email !== undefined) row.email = s.email
   if (s.address !== undefined) row.address = s.address
+  if (s.notes !== undefined) row.notes = s.notes
   if (s.category !== undefined) row.category = s.category
   if (s.rating !== undefined) row.rating = s.rating
   if (s.status !== undefined) row.status = s.status

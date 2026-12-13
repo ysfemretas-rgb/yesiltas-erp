@@ -1,0 +1,1 @@
+v65.6 üzerine app, lib ve public klasörlerini kopyalayın. Yeni SQL gerekmez: mevcut şemada suppliers.notes alanı vardır ve v65.6 RPC korunur. Yeni tedarikçi için last_order_date NULL gönderilir. Önce yedek alın, Vercel derlemesini doğrulayın. Tam derleme ve canlı SQL testi yapılmamıştır.

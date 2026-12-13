@@ -6,7 +6,6 @@ import { SettleDialog } from "@/components/finance/SettleDialog"
 import { supplierDebtInfo } from "@/lib/supplierDebt"
 import { StatListDialog, StatRow } from "@/components/StatListDialog"
 import { openWhatsApp } from "@/lib/whatsapp"
-import { localDateStr } from "@/lib/dates"
 import { Toast, useToast } from "@/components/toast"
 
 import { useState, useEffect } from "react"
@@ -157,11 +156,12 @@ export default function SuppliersPage() {
         phone: newSupplier.phone?.trim() || "",
         email: newSupplier.email?.trim() || "",
         address: newSupplier.address?.trim() || "",
+        notes: newSupplier.notes?.trim() || "",
         category: newSupplier.category || "Diğer",
         rating: Number(newSupplier.rating) || 5,
         status: "active",
         totalOrders: 0,
-        lastOrderDate: localDateStr(),
+        lastOrderDate: "",
         balance: 0,
       })
       setSuppliers([supplier, ...suppliers])
@@ -189,6 +189,7 @@ export default function SuppliersPage() {
         phone: newSupplier.phone?.trim() || editingSupplier.phone,
         email: newSupplier.email?.trim() || editingSupplier.email,
         address: newSupplier.address?.trim() || editingSupplier.address,
+        notes: newSupplier.notes?.trim() || "",
         category: newSupplier.category || editingSupplier.category,
         rating: Number(newSupplier.rating) || editingSupplier.rating,
         status: (newSupplier.status as "active" | "inactive") || editingSupplier.status,
@@ -230,6 +231,7 @@ export default function SuppliersPage() {
       phone: supplier.phone,
       email: supplier.email,
       address: supplier.address,
+      notes: supplier.notes || "",
       category: supplier.category,
       rating: supplier.rating,
       status: supplier.status,
@@ -290,7 +292,7 @@ export default function SuppliersPage() {
             <h1 className="text-3xl font-bold text-white">🚚 Tedarikçi Yönetimi</h1>
             <p className="text-slate-400 mt-1">Tedarikçi firmalarını yönetin</p>
           </div>
-          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+          <Dialog open={isDialogOpen} onOpenChange={(open) => { if (open) setNewSupplier({ category: "", rating: 5, status: "active", totalOrders: 0 }); setIsDialogOpen(open) }}>
             <DialogTrigger asChild>
               <Button className="bg-blue-600 hover:bg-blue-700">
                 <Plus className="mr-2 h-4 w-4" />
@@ -378,6 +380,10 @@ export default function SuppliersPage() {
                     className="bg-slate-700 border-slate-600 text-white"
                     placeholder="Şehir, İlçe"
                   />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-slate-300">Not</label>
+                  <textarea aria-label="Not" value={newSupplier.notes || ""} onChange={(e) => setNewSupplier({ ...newSupplier, notes: e.target.value })} className="w-full rounded-md border bg-slate-700 border-slate-600 text-white p-2 text-sm" rows={3} placeholder="Tedarikçi notu (isteğe bağlı)" />
                 </div>
                 <p className="text-xs text-slate-500">
                   ℹ️ Sipariş sayısı ve borç artık Envanter'deki alışlardan otomatik hesaplanıyor — burada elle girmenize gerek yok.
@@ -540,6 +546,7 @@ export default function SuppliersPage() {
                         {getRatingStars(supplier.rating)}
                       </div>
                     </div>
+                    {supplier.notes && <p className="text-sm text-slate-400 mb-2 break-words whitespace-pre-wrap">Not: {supplier.notes}</p>}
                     <div className="grid grid-cols-2 gap-2 text-sm text-slate-400 mb-2">
                       <div className="flex items-center gap-1 min-w-0">
                         <Phone className="h-3 w-3 shrink-0" />
@@ -657,6 +664,10 @@ export default function SuppliersPage() {
               <div className="space-y-2">
                 <label className="text-sm font-medium text-slate-300">Adres</label>
                 <Input value={newSupplier.address || ""} onChange={(e) => setNewSupplier({...newSupplier, address: e.target.value})} className="bg-slate-700 border-slate-600 text-white" />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-slate-300">Not</label>
+                <textarea aria-label="Not" value={newSupplier.notes || ""} onChange={(e) => setNewSupplier({ ...newSupplier, notes: e.target.value })} className="w-full rounded-md border bg-slate-700 border-slate-600 text-white p-2 text-sm" rows={3} placeholder="Tedarikçi notu (isteğe bağlı)" />
               </div>
               <p className="text-xs text-slate-500">
                 ℹ️ Sipariş sayısı ve borç Envanter'deki alışlardan otomatik hesaplanıyor.
