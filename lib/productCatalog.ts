@@ -48,6 +48,10 @@ export const PRODUCT_TYPE_GROUPS: { name: string; types: ProductType[] }[] = [
     types: [
       { label: "Yedek Parça - Ekran", short: "Ekran (Yedek Parça)", modelBased: true },
       { label: "Yedek Parça - Batarya", short: "Batarya (Yedek Parça)", modelBased: true },
+      { label: "Yedek Parça - Kamera Camı", short: "Kamera Camı (Yedek Parça)", modelBased: true },
+      { label: "Yedek Parça - Face ID", short: "Face ID (Yedek Parça)", modelBased: true },
+      { label: "Yedek Parça - Parmak İzi Sensörü", short: "Parmak İzi Sensörü (Yedek Parça)", modelBased: true },
+      { label: "Yedek Parça - Dokunmatik", short: "Dokunmatik (Yedek Parça)", modelBased: true },
       { label: "Yedek Parça - Kamera", short: "Kamera (Yedek Parça)", modelBased: true },
       { label: "Yedek Parça - Şarj Soketi / Flex", short: "Şarj Soketi (Yedek Parça)", modelBased: true },
       { label: "Yedek Parça - Kasa / Kapak", short: "Kasa/Kapak (Yedek Parça)", modelBased: true },

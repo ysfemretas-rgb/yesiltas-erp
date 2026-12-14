@@ -1,0 +1,8 @@
+V70 — Telefon vitrini ve parça kategori genişletmesi (ön sürüm)
+1. Güncel ERP yedeği ve mümkünse Supabase veritabanı yedeği alın. Yeni vitrin tablosu mevcut ERP yedekleme kapsamına eklenmedi.
+2. Doğru Supabase projesinde supabase-v70.sql dosyasını çalıştırın. SQL hata verirse devam etmeyin.
+3. app, components, lib, public klasörlerini mevcut v69 proje köküne birleştirerek kopyalayın. GitHub Desktop Commit/Push, Vercel dağıtımı.
+4. Envanter > Telefon vitrini. Başlık ve açıklama herkese açıktır; özel bilgi girmeyin. Fotoğrafı yalnızca özel bilgi içermediğini kontrol ederek seçin. Kayıtlı pozitif satış fiyatı ve stok gerekir. Eski kategori adları otomatik yayınlanmaz. İlk kurulumda hiçbir ürün yayınlanmaz.
+5. /vitrin adresini kontrol edin. Fotoğraf yalnızca mevcut projenin standart product-images URL biçimine uyarsa gösterilir. Fotoğraf deposu zaten herkese açıktır; yayından kaldırma dosyayı silmez. Sayfa yenilendiğinde stok değişikliği yansır.
+6. V70-TEST-PROMPT.txt dosyasını Chrome Çalışma moduna gönderin.
+Sınırlar: Canlı SQL ve tam Next derlemesi doğrulanmadı. Finans, test temizliği, sözleşmeler, uyumluluk kataloğu ve diğer bekleyen modüller değiştirilmedi. Geri dönüş için v69 kaynak dosyalarını geri yükleyin; yeni tabloyu silmek gerekmez. Vitrin yayını açıldıysa geri dönüş öncesi yayınları kapatın.

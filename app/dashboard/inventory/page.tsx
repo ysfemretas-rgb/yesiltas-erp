@@ -50,6 +50,7 @@ import { Pagination } from "@/components/Pagination"
 import { StockMovement, fetchStockMovements, logStockMovement } from "@/lib/stockMovements"
 import { printBarcodeLabels } from "@/lib/barcodeLabel"
 import { SearchPicker } from "@/components/SearchPicker"
+import ShowcaseManager from "@/components/inventory/ShowcaseManager"
 import { PRODUCT_TYPE_GROUPS, PHONE_CATALOG, PHONE_BRANDS, findProductType, extraCategories, buildProductName } from "@/lib/productCatalog"
 
 const INVENTORY_IMPORT_FIELDS: ImportField[] = [
@@ -963,6 +964,7 @@ export default function InventoryPage() {
     <div className="space-y-6">
       {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
       {textPromptNode}
+      <ShowcaseManager items={inventory} />
       <div className="flex items-center justify-between flex-wrap gap-2">
         <h1 className="text-3xl font-bold tracking-tight text-white">📦 Envanter</h1>
         <div className="flex gap-2 flex-wrap">
