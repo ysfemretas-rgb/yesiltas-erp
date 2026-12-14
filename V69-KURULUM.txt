@@ -1,0 +1,6 @@
+V69 SINIRLI DÜZELTME — v68 ve v67 SQL kurulu olmalıdır.
+1. Güncel yedek indir. SQL dosyası canlı PostgreSQL üzerinde denenmedi; mümkünse önce ayrı ortamda doğrula.
+2. Supabase doğru projede supabase-v69.sql dosyasını çalıştır. Hata olursa devam etme. Eski v67 RPC doğrudan erişimi kapanır; dağıtım bitene kadar eski temizleme ekranı çalışmayabilir.
+3. app, components, lib, public klasörlerini mevcut proje köküne kopyala. GitHub Desktop Commit ve Push; Vercel derlemesini doğrula.
+4. V69-TEST-PROMPT.txt dosyasını Chrome Çalışma moduna gönder.
+Kapsam: randevu filtre genişliği, görev UUID görünümü, mevcut temizleme zincirinde aday UUID önizlemesi ve sayaç kontrolü. app_settings içindeki gömülü kayıtlar ayrı UUID adayları olarak gösterilmez. Yeni test oturumu, alış/servis temizliği, vitrin, katalog ve finans modülleri eklenmedi. Tam derleme ve canlı SQL testi yapılmadı.

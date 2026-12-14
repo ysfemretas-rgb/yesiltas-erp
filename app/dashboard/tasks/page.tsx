@@ -313,6 +313,7 @@ export default function TasksPage() {
                     <div>
                       <div className="text-sm font-medium text-white">{task.title}</div>
                       {task.description && <div className="text-xs text-slate-400 mt-0.5">{task.description}</div>}
+                      {isManager && <div className="text-xs text-slate-400 break-all mt-1">Kayıt kimliği: {task.id}</div>}
                       <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                         <Badge className={PRIORITY_META[task.priority].className}>{PRIORITY_META[task.priority].label}</Badge>
                         {task.assignedTo && (

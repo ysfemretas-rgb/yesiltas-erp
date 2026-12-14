@@ -1,0 +1,8 @@
+Yeşiltaş ERP v69 sınırlı düzeltme paketini Chrome Çalışma modunda denetle. Güncel yedek indir, başlangıç işletme değerlerini kaydet. Gerçek kayıtları değiştirme, finansal işlem, mesaj, SQL veya ayar değişikliği yapma.
+1. v69 sürümünü doğrula. Randevular tarih filtresini 320, 390, 768 ve 1366 CSS px genişlikte kontrol et. Her iki alanın ve takvim simgelerinin görünür olduğunu doğrula; yalnız belge scrollWidth ölçümüyle yetinme.
+2. Görevler sayfasında yöneticiye kayıt kimliğinin gösterildiğini doğrula. TEST / ERP_TEST_V652 ve TEST / KONTROL görevlerinin ayrı kimliklerini kaydet. Kimlik veya geçmiş belirsizse yazma testlerini atla.
+3. Kesin kimlikli TEST / KONTROL görevinde başlık ve açıklamayı geçici değiştir, kaydet, yenile; tarih, durum, atama, öncelik korunsun. Eski metni geri getir. Gerçek görevlere dokunma.
+4. Ayarlar Test Verileri Yönetimi taramasında adayların tablo ve UUID bilgilerini sayaçlarla karşılaştır. Beklenen tek işaretli görev dışında aday varsa silme yapma. İptal seçeneğini dene.
+5. İlk sekmede tara; ikinci sekmede yalnız kesin kimlikli kontrol görevini değiştir. İlk sekmede eski taramayla temizleme isteğinin reddedilmesini kontrol et. Beklenmeyen aday varsa isteği gönderme. Reddedilmezse işlemi durdur ve raporla. Kontrol görevini eski haline getir.
+6. Yeniden tara; yalnız kesin kimlikli işaretli görev varsa ve net kasa etkisi sıfırsa temizle. İşaretsiz kontrol görevinin korunduğunu doğrula; kesin kimlikliyse normal arayüzden sil. Son tarama sıfır olmalı.
+7. Başlangıç ve bitiş işletme değerlerini karşılaştır. Başarılı, başarısız ve test edilemeyen kontrolleri ayrı yaz. PDF raporu hazırla. SQL atomikliği veya yedek geri yükleme doğrulanmış sayılmasın. Hata halinde riskli işlemi durdur, diğer güvenli kontrolleri sürdür.

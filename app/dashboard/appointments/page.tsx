@@ -532,19 +532,19 @@ export default function AppointmentsPage() {
                 className="max-w-sm bg-slate-800 border-slate-700 text-white placeholder:text-slate-500"
               />
             </div>
-            <div className="flex gap-2">
+            <div className="grid grid-cols-1 min-w-0 gap-2 min-[400px]:grid-cols-2">
               <Input
                 type="date"
                 value={dateFrom}
                 onChange={(e) => setDateFrom(e.target.value)}
-                className="w-40 bg-slate-800 border-slate-700 text-white"
+                className="w-full min-w-0 bg-slate-800 border-slate-700 text-white"
                 placeholder="Başlangıç"
               />
               <Input
                 type="date"
                 value={dateTo}
                 onChange={(e) => setDateTo(e.target.value)}
-                className="w-40 bg-slate-800 border-slate-700 text-white"
+                className="w-full min-w-0 bg-slate-800 border-slate-700 text-white"
                 placeholder="Bitiş"
               />
             </div>
