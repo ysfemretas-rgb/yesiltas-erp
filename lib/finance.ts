@@ -1,3 +1,4 @@
+import { accountOf, type FinanceAccount } from "@/lib/financeAccounts"
 import { dbDateToLocal } from "@/lib/dates"
 import { supabase, fetchAllRows } from "@/lib/supabase"
 import { logActivity } from "@/lib/activityLog"
@@ -11,12 +12,14 @@ export interface Transaction {
   date: string
   customer?: string
   source: "repair" | "sale" | "manual"
+  account?: FinanceAccount
   sourceId?: string
 }
 
 function fromRow(row: any): Transaction {
   return {
     id: row.id,
+    account: accountOf(row.finance_account),
     description: row.description ?? "",
     amount: Number(row.amount) || 0,
     type: (row.type as Transaction["type"]) ?? "income",
@@ -30,6 +33,7 @@ function fromRow(row: any): Transaction {
 
 function toRow(t: Partial<Transaction>) {
   const row: Record<string, unknown> = {}
+  if (t.account !== undefined) row.finance_account = accountOf(t.account)
   if (t.description !== undefined) row.description = t.description
   if (t.amount !== undefined) row.amount = t.amount
   if (t.type !== undefined) row.type = t.type

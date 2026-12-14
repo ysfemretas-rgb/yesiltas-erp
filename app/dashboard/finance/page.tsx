@@ -7,7 +7,7 @@ import { Toast, useToast } from "@/components/toast"
 import { usePageAccess } from "@/hooks/usePageAccess"
 import { useIsManager } from "@/hooks/useIsManager"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -39,7 +39,9 @@ import { CashCountDialog } from "@/components/finance/CashCountDialog"
 import { PaymentCalendarDialog } from "@/components/finance/PaymentCalendarDialog"
 import { Transaction, fetchTransactions, createTransaction, updateTransaction, deleteTransaction } from "@/lib/finance"
 
-const categories = ["Tamir Geliri", "Satış Geliri", "Parça Maliyeti", "Kira", "Fatura", "Maaş", "Diğer"]
+import { accountLabels, accountOf, validManualAmount, type FinanceAccount } from "@/lib/financeAccounts"
+
+const categories = ["Tamir Geliri", "Satış Geliri", "Parça Maliyeti", "Kira", "Fatura", "Maaş", "Kargo", "Gümrük", "POS Komisyonu", "Banka Masrafı", "Sarf Malzeme", "Diğer"]
 
 export default function FinancePage() {
   const { toast, showToast, hideToast } = useToast()
@@ -48,6 +50,9 @@ export default function FinancePage() {
   const isManager = useIsManager()
   const [statKey, setStatKey] = useState<string | null>(null)
   const [transactions, setTransactions] = useState<Transaction[]>([])
+  const [filterAccount, setFilterAccount] = useState("all")
+  const savingRef = useRef(false)
+  const [saving, setSaving] = useState(false)
   const [filterType, setFilterType] = useState<string>("all")
   const [filterCategory, setFilterCategory] = useState<string>("all")
   const [filterSource, setFilterSource] = useState<string>("all")
@@ -89,7 +94,7 @@ export default function FinancePage() {
 
   // (Eskiden kasa kayıtları tarayıcıya da kopyalanıyordu; artık gerek kalmadığı için kaldırıldı.)
 
-  useEffect(() => { setListPage(1) }, [filterType, filterCategory, filterSource, searchTerm])
+  useEffect(() => { setListPage(1) }, [filterType, filterCategory, filterSource, searchTerm, filterAccount])
 
   const filteredTransactions = transactions.filter((t) => {
     const matchesType = filterType === "all" || t.type === filterType
@@ -97,7 +102,7 @@ export default function FinancePage() {
     const matchesSource = filterSource === "all" || t.source === filterSource
     const matchesSearch = t.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
       (t.customer && t.customer.toLowerCase().includes(searchTerm.toLowerCase()))
-    return matchesType && matchesCategory && matchesSource && matchesSearch
+    return (filterAccount === "all" || accountOf(t.account) === filterAccount) && matchesType && matchesCategory && matchesSource && matchesSearch
   })
 
   const todayStr = localDateStr()
@@ -107,6 +112,7 @@ export default function FinancePage() {
       "Tarih": t.date,
       "Tür": t.type === "income" ? "Gelir" : "Gider",
       "Kategori": t.category,
+      "Hesap grubu": accountLabels[accountOf(t.account)],
       "Açıklama": t.description,
       "Müşteri/Tedarikçi": t.customer || "",
       "Kaynak": t.source === "sale" ? "Satış" : t.source === "repair" ? "Tamir" : "Manuel",
@@ -122,6 +128,8 @@ export default function FinancePage() {
   const totalExpense = allTotals.expense
   const balance = allTotals.net
 
+  const accountTotals = Object.entries(accountLabels).map(([key, label]) => ({ key, label, ...netTotals(transactions.filter(t => accountOf(t.account) === key)) }))
+  const filterCategories = Array.from(new Set([...categories, ...transactions.map(t => t.category).filter(Boolean)]))
   const incomeByCategory = transactions
     .filter(t => t.type === "income")
     .reduce((acc, t) => {
@@ -137,12 +145,15 @@ export default function FinancePage() {
     }, {} as Record<string, number>)
 
   const handleAddTransaction = async () => {
-    if (!newTransaction.description || !newTransaction.amount) {
+    if (!newTransaction.description?.trim() || !validManualAmount(newTransaction.amount)) {
       showToast("Lütfen açıklama ve tutar girin!", "error")
       return
     }
+    if (savingRef.current) return
+    savingRef.current = true; setSaving(true)
     try {
       const transaction = await createTransaction({
+        account: accountOf(newTransaction.account),
         description: newTransaction.description,
         amount: Number(newTransaction.amount),
         type: newTransaction.type as "income" | "expense",
@@ -151,7 +162,7 @@ export default function FinancePage() {
         customer: newTransaction.customer,
         source: "manual",
       })
-      setTransactions([transaction, ...transactions])
+      setTransactions(old => [transaction, ...old])
       setNewTransaction({
         type: "income",
         category: "Tamir Geliri",
@@ -163,12 +174,12 @@ export default function FinancePage() {
     } catch (e) {
       console.error(e)
       showToast("İşlem eklenirken bir sorun oluştu.", "error")
-    }
+    } finally { savingRef.current = false; setSaving(false) }
   }
 
   const handleUpdateTransaction = async () => {
     if (!editingTransaction) return
-    if (!editingTransaction.description || !editingTransaction.amount) {
+    if (!editingTransaction.description?.trim() || !validManualAmount(editingTransaction.amount)) {
       showToast("Lütfen açıklama ve tutar girin!", "error")
       return
     }
@@ -352,7 +363,8 @@ export default function FinancePage() {
                   className="bg-slate-800 border-slate-600 text-white"
                 />
               </div>
-              <Button onClick={handleAddTransaction} className="w-full bg-blue-600 hover:bg-blue-700">
+              <div className="space-y-2"><label className="text-sm text-slate-300">Hesap grubu</label><Select value={accountOf(newTransaction.account)} onValueChange={value => setNewTransaction({ ...newTransaction, account: value as FinanceAccount })}><SelectTrigger className="bg-slate-800 border-slate-600 text-white"><SelectValue /></SelectTrigger><SelectContent className="bg-slate-800 border-slate-600">{Object.entries(accountLabels).map(([key,label]) => <SelectItem key={key} value={key} className="text-white">{label}</SelectItem>)}</SelectContent></Select></div>
+              <Button disabled={saving} onClick={handleAddTransaction} className="w-full bg-blue-600 hover:bg-blue-700">
                 <Save className="mr-2 h-4 w-4" />Kaydet
               </Button>
             </div>
@@ -455,6 +467,7 @@ export default function FinancePage() {
   return <StatListDialog open={!!def} onOpenChange={(o) => { if (!o) setStatKey(null) }} title={def?.title || ""} rows={def?.rows || []} summary={def?.summary} />
 })()}
 
+      <Card className="bg-slate-900 border-slate-700"><CardHeader><CardTitle className="text-white text-sm">Hesap gruplarına göre hareketler</CardTitle><p className="text-xs text-slate-400">Açılış bakiyesi veya banka mutabakatı değildir. Eski ve otomatik hareketler atanmamış kalır.</p></CardHeader><CardContent><div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">{accountTotals.map(a => <button type="button" key={a.key} onClick={() => setFilterAccount(a.key)} className="text-left rounded-lg bg-slate-800 p-3 text-slate-200 min-w-0"><div>{a.label}</div><div className="font-semibold break-words">{formatCurrency(a.net)}</div><div className="text-xs">Gelir {formatCurrency(a.income)} / Gider {formatCurrency(a.expense)}</div></button>)}</div><div className="mt-3"><Select value={filterAccount} onValueChange={setFilterAccount}><SelectTrigger className="bg-slate-800 border-slate-600 text-white"><SelectValue /></SelectTrigger><SelectContent className="bg-slate-800 border-slate-600"><SelectItem value="all" className="text-white">Tüm hesap grupları</SelectItem>{Object.entries(accountLabels).map(([key,label]) => <SelectItem key={key} value={key} className="text-white">{label}</SelectItem>)}</SelectContent></Select></div></CardContent></Card>
       <div className="grid gap-4 md:grid-cols-2">
         <Card className="bg-slate-900 border-slate-700">
           <CardHeader>
@@ -523,7 +536,7 @@ export default function FinancePage() {
                 </SelectTrigger>
                 <SelectContent className="bg-slate-800 border-slate-700">
                   <SelectItem value="all" className="text-white">Tüm Kategoriler</SelectItem>
-                  {categories.map((cat) => (
+                  {filterCategories.map((cat) => (
                     <SelectItem key={cat} value={cat} className="text-white">{cat}</SelectItem>
                   ))}
                 </SelectContent>
@@ -559,6 +572,7 @@ export default function FinancePage() {
                 <div className="col-span-2 font-medium text-white truncate">{transaction.description}</div>
                 <div className="col-span-2">
                   <Badge variant="outline" className="border-slate-600 text-slate-400">{transaction.category}</Badge>
+                  <Badge variant="outline" className="border-slate-600 text-slate-400">{accountLabels[accountOf(transaction.account)]}</Badge>
                 </div>
                 <div className="col-span-1 text-slate-400">{transaction.date}</div>
                 <div className="col-span-2 text-slate-400 truncate">{transaction.customer || "-"}</div>
