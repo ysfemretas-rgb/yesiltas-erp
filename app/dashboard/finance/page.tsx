@@ -1,5 +1,6 @@
 "use client"
 
+import { NamedAccounts } from "@/components/finance/NamedAccounts"
 import { appConfirm } from "@/lib/appDialogs"
 import { StatListDialog, StatRow } from "@/components/StatListDialog"
 import { localDateStr } from "@/lib/dates"
@@ -287,6 +288,7 @@ export default function FinancePage() {
       <div className="flex items-center justify-between flex-wrap gap-2">
         <h1 className="text-3xl font-bold tracking-tight text-white">💰 Kasa</h1>
         <div className="flex items-center gap-2 flex-wrap">
+        {isManager && <NamedAccounts transactions={transactions} onRefresh={async()=>{setTransactions(await fetchTransactions())}} />}
         <Button variant="outline" onClick={() => printDayClose(todayStr, transactions)} className="border-slate-600 text-slate-300 hover:text-white">
           📊 Gün Sonu
         </Button>

@@ -10,7 +10,7 @@ import { supabase, fetchAllRows } from '@/lib/supabase'
 // v60: önceden eksik olan 5 tablo eklendi (cash_counts, scheduled_payments,
 // settlement_discounts, app_settings, activity_log) — bu tablolar daha önce
 // yedeğe dahil edilmiyordu, bkz. DUZELTMELER.md > v60.
-const RESTORE_TABLES: { table: string; order: string; idColumn?: string; conflictKey?: string }[] = [
+const RESTORE_TABLES: { table: string; order: string; idColumn?: string; conflictKey?: string; appendOnly?: boolean }[] = [
   { table: 'customers', order: 'created_at' },
   { table: 'suppliers', order: 'created_at' },
   { table: 'inventory', order: 'created_at' },
@@ -19,6 +19,11 @@ const RESTORE_TABLES: { table: string; order: string; idColumn?: string; conflic
   { table: 'devices', order: 'received_date' },
   { table: 'debts', order: 'created_at' },
   { table: 'transactions', order: 'created_at' },
+  { table: 'finance_named_accounts', order: 'created_at', appendOnly: true },
+  { table: 'finance_account_allocations', order: 'created_at', conflictKey: 'transaction_id' },
+  { table: 'finance_account_transfers', order: 'created_at', appendOnly: true },
+  { table: 'finance_account_counts', order: 'created_at', appendOnly: true },
+  { table: 'finance_pos_fees', order: 'created_at', idColumn: 'income_id', conflictKey: 'income_id', appendOnly: true },
   { table: 'warranties', order: 'created_at' },
   { table: 'appointments', order: 'created_at' },
   { table: 'consumables', order: 'created_at' },
@@ -63,7 +68,7 @@ export async function restoreBackup(file: File): Promise<RestoreReport> {
     try {
       for (let i = 0; i < rows.length; i += 200) {
         const chunk = rows.slice(i, i + 200)
-        const { error } = await supabase.from(t.table).upsert(chunk, { onConflict: t.conflictKey || 'id' })
+        const { error } = await supabase.from(t.table).upsert(chunk, { onConflict: t.conflictKey || 'id', ignoreDuplicates: t.appendOnly === true })
         if (error) throw error
       }
       report.restored[t.table] = rows.length
