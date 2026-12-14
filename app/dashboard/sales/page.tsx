@@ -223,7 +223,7 @@ export default function SalesPage() {
       "Toplam": s.totalAmount,
       "Mal Maliyeti": round2(s.items.reduce((sum, i) => sum + (i.purchasePrice || 0) * i.quantity, 0)),
       "Ek Maliyet": s.extraCost || 0,
-      "Gerçek Kâr": s.paymentMethod === "gift" ? -round2(s.items.reduce((sum, i) => sum + (i.purchasePrice || 0) * i.quantity, 0)) : round2(s.totalAmount - s.items.reduce((sum, i) => sum + (i.purchasePrice || 0) * i.quantity, 0) - (s.extraCost || 0)),
+      "Kayıtlı maliyetlere göre kâr": s.status === "cancelled" || s.items.some(i => i.purchasePrice == null || !Number.isFinite(i.purchasePrice) || i.purchasePrice < 0) ? "" : round2((s.paymentMethod === "gift" ? 0 : s.totalAmount) - s.items.reduce((sum, i) => sum + (i.purchasePrice || 0) * i.quantity, 0) - (s.extraCost || 0)), 
       "Alınan": s.paid,
       "Kalan": s.remaining,
       "Ödeme Şekli": paymentMethods.find(m => m.value === s.paymentMethod)?.label || s.paymentMethod,
@@ -1595,15 +1595,16 @@ Bu işlem geri alınamaz!`))) return
               </div>
 
               {viewSale.status !== "cancelled" && (() => {
+                if (viewSale.items.some(i => i.purchasePrice == null || !Number.isFinite(i.purchasePrice) || i.purchasePrice < 0)) return <p className="text-xs text-amber-400">Kâr hesaplanamadı: kayıtlı ürün maliyeti eksik.</p>
                 const cost = round2(viewSale.items.reduce((sum, i) => sum + (i.purchasePrice || 0) * i.quantity, 0))
                 if (cost <= 0 && !(viewSale.extraCost || 0)) return null
                 const extra = viewSale.extraCost || 0
-                const profit = viewSale.paymentMethod === "gift" ? -cost : round2(viewSale.totalAmount - cost - extra)
+                const profit = viewSale.paymentMethod === "gift" ? round2(-cost - extra) : round2(viewSale.totalAmount - cost - extra)
                 return (
                   <div className="text-xs p-2 rounded bg-slate-800 border border-slate-700 space-y-0.5">
                     <div className="flex justify-between text-slate-400"><span>Mal maliyeti</span><span>{formatCurrency(cost)}</span></div>
                     {extra > 0 && <div className="flex justify-between text-slate-400"><span>Ek maliyet{viewSale.extraCostNote ? ` (${viewSale.extraCostNote})` : ""}</span><span>{formatCurrency(extra)}</span></div>}
-                    <div className="flex justify-between font-medium"><span className="text-slate-300">Gerçek kâr</span><span className={profit >= 0 ? "text-emerald-400" : "text-red-400"}>{formatCurrency(profit)}</span></div>
+                    <div className="flex justify-between font-medium"><span className="text-slate-300">Kayıtlı maliyetlere göre kâr</span><span className={profit >= 0 ? "text-emerald-400" : "text-red-400"}>{formatCurrency(profit)}</span></div>
                   </div>
                 )
               })()}
@@ -1674,6 +1675,7 @@ Bu işlem geri alınamaz!`))) return
               <div className="flex gap-2 flex-wrap pt-1">
                 <Button size="sm" variant="outline" className="border-green-600 text-green-400" onClick={() => sendWhatsApp(viewSale)}><MessageCircle className="w-3 h-3 mr-1" />WhatsApp</Button>
                 <Button size="sm" variant="outline" className="border-slate-600 text-slate-300" onClick={() => printSaleReceipt(viewSale)}><Printer className="w-3 h-3 mr-1" />Fiş</Button>
+                {viewSale.status !== "cancelled" && viewSale.paymentMethod !== "gift" && viewSale.items.some(i => !!i.imei) && !(viewSale.refunds || []).length && <Button size="sm" variant="outline" onClick={() => printSaleReceipt(viewSale, true)}>Satış Sözleşmesi</Button>}
                 {viewSale.status !== "cancelled" && (
                   <Button size="sm" variant="outline" className="border-blue-600 text-blue-400" onClick={() => { const sl = viewSale; setViewSale(null); openEditSale(sl) }}><Pencil className="w-3 h-3 mr-1" />Düzenle</Button>
                 )}

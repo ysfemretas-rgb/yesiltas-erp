@@ -65,3 +65,24 @@ body {
 /* Izgara (grid) çocukları içerikten küçülebilsin: uzun e-posta/ürün adı sayfayı genişletmesin (özgüllük 0: utility sınıfları geçerli kalır) */
 :where(.grid) > * { min-width: 0; }
 img, video, canvas { max-width: 100%; }
+
+/* v73: Radix portal pencerelerinde mobil sınır, utility birleştirmesinden bağımsız. */
+@media (max-width: 639px) {
+  [data-erp-dialog="true"] {
+    box-sizing: border-box !important;
+    left: 8px !important; right: 8px !important;
+    width: auto !important; min-width: 0 !important; max-width: none !important;
+    top: 50% !important; transform: translateY(-50%) !important;
+    translate: none !important; animation: none !important;
+    max-height: 92vh !important; max-height: 92dvh !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    overflow-y: auto !important; overflow-x: auto !important;
+    padding: 16px !important;
+  }
+  [data-erp-dialog="true"] * { min-width: 0; overflow-wrap: anywhere; }
+  [data-erp-dialog="true"] :is(input, textarea, select, button, [role="combobox"]) { max-width: 100%; }
+  [data-erp-dialog="true"] button { white-space: normal; height: auto; min-height: 36px; }
+  [data-erp-dialog="true"] .grid { grid-template-columns: minmax(0, 1fr) !important; }
+  [data-erp-dialog="true"] .flex:not(.flex-col):not(.flex-col-reverse) { flex-wrap: wrap; }
+  [data-erp-dialog="true"] > button.absolute { min-height: 24px; }
+}

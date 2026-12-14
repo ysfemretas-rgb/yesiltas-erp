@@ -30,7 +30,7 @@ const METHOD_LABELS: Record<string, string> = {
   gift: "Eşantiyon (Bedelsiz)",
 }
 
-export function printSaleReceipt(sale: ReceiptSale) {
+export function printSaleReceipt(sale: ReceiptSale, contract = false) {
   const company = readCompany()
   const no = sale.saleCode || sale.id.slice(0, 8).toUpperCase()
   const isGift = sale.paymentMethod === "gift"
@@ -57,14 +57,14 @@ export function printSaleReceipt(sale: ReceiptSale) {
     : ""
 
   const html = `<!DOCTYPE html>
-<html lang="tr"><head><meta charset="utf-8" /><title>Satış Belgesi - ${esc(no)}</title>
+<html lang="tr"><head><meta charset="utf-8" /><title>${contract ? "Satış Sözleşmesi" : "Satış Belgesi"} - ${esc(no)}</title>
 <style>
   @page { size: A5; margin: 12mm; }
   ${docStyles()}
 </style></head><body>
   ${toolbarHtml()}
   ${letterheadHtml(company)}
-  <div class="doc-title">Satış Belgesi</div>
+  <div class="doc-title">${contract ? "Cihaz Satış Sözleşmesi" : "Satış Belgesi"}</div>
   <div class="meta"><span>Belge No: <strong>${esc(no)}</strong></span><span>Tarih: <strong>${esc(sale.date)}</strong></span></div>
   <table class="grid kv" style="margin-bottom:8px">
     <tr><td class="l">Müşteri</td><td class="v">${esc(sale.customerName || "-")}${sale.customerCode ? ` <span style="font-weight:400;color:#6b7280">(${esc(sale.customerCode)})</span>` : ""}</td></tr>
@@ -88,8 +88,9 @@ export function printSaleReceipt(sale: ReceiptSale) {
   ${isGift ? `<div class="note">Bu satış bedelsiz (eşantiyon) olarak düzenlenmiştir.</div>` : ""}
   ${installments}
   ${company.iban && !isGift && sale.remaining > 0 ? `<div class="note">Havale/EFT ile ödeme: <strong>${esc(company.iban)}</strong>${company.accountName ? ` — ${esc(company.accountName)}` : ""}</div>` : ""}
+  ${contract ? `<div class="note">Taraflar yukarıda belirtilen cihaz, bedel ve ödeme bilgilerini kontrol ederek imzalar. Teslim durumu ve ek açıklamalar: ...........................................<br>Bu belge tüketicinin kanuni haklarını sınırlandırmaz.</div>` : ""}
   <div class="sigs"><div class="sig"><div class="line"></div>Teslim Alan (Müşteri)</div><div class="sig"><div class="line"></div>Teslim Eden (Yetkili)</div></div>
   ${footerHtml("Bu belge bilgilendirme amaçlıdır; fatura veya yazar kasa fişi yerine geçmez.", company)}
 </body></html>`
-  openPrintWindow(html)
+  openPrintWindow(html, 800, 900, contract ? -1 : 300)
 }

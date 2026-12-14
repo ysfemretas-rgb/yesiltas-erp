@@ -31,14 +31,14 @@ export function printRepairReceipt(repair: ReceiptRepair) {
   const origin = typeof window !== "undefined" ? window.location.origin : ""
 
   const html = `<!DOCTYPE html>
-<html lang="tr"><head><meta charset="utf-8" /><title>Teslim Belgesi - ${esc(no)}</title>
+<html lang="tr"><head><meta charset="utf-8" /><title>Cihaz Kabul Belgesi - ${esc(no)}</title>
 <style>
   @page { size: A5; margin: 12mm; }
   ${docStyles()}
 </style></head><body>
   ${toolbarHtml()}
   ${letterheadHtml(company)}
-  <div class="doc-title">Cihaz Teslim Alma Belgesi</div>
+  <div class="doc-title">Cihaz Kabul / Teslim Alma Belgesi</div>
   <div class="meta"><span>Kayıt No: <strong>${esc(no)}</strong></span><span>Tarih: <strong>${esc(repair.createdAt || new Date().toLocaleDateString("tr-TR"))}</strong></span></div>
 
   <table class="grid kv">
@@ -46,7 +46,7 @@ export function printRepairReceipt(repair: ReceiptRepair) {
     <tr><td class="l">Telefon</td><td class="v">${esc(repair.phone1 || "-")}</td></tr>
     <tr><td class="l">Cihaz</td><td class="v">${esc(deviceName)}</td></tr>
     <tr><td class="l">Cihaz Türü</td><td class="v">${esc(repair.device || "-")}</td></tr>
-    ${repair.imei ? `<tr><td class="l">IMEI / Seri No</td><td class="v">${esc(repair.imei)}</td></tr>` : ""}
+    <tr><td class="l">IMEI / Seri No</td><td class="v">${esc(repair.imei || "Kaydedilmedi")}</td></tr>
     <tr><td class="l">Bildirilen Arıza</td><td class="v">${esc(repair.issue || "-")}</td></tr>
     ${repair.notes ? `<tr><td class="l">Not</td><td class="v">${esc(repair.notes)}</td></tr>` : ""}
     ${repair.technician ? `<tr><td class="l">Teknisyen</td><td class="v">${esc(repair.technician)}</td></tr>` : ""}

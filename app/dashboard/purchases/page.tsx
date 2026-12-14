@@ -155,7 +155,7 @@ export default function PurchasesPage() {
         deviceName: p.items.map((i) => i.name).join(", "),
         imei: p.items.find((i) => i.imei)?.imei || "",
         conditionNote: p.items.map((i) => i.conditionNote).filter(Boolean).join("; "),
-        price: p.total,
+        price: p.total, paid: p.paid, lines: p.items,
         date: p.date,
       })
     }
@@ -422,7 +422,7 @@ export default function PurchasesPage() {
                   )}
                   {detail.kind === "customer" && <Button size="sm" variant="outline" onClick={() => printPurchaseExpertise(detail)}><Printer className="h-3 w-3 mr-1" />Ekspertiz Raporu</Button>}
                   {detail.kind === "customer" && (
-                    <Button size="sm" variant="outline" className="border-slate-600 text-slate-300" onClick={() => printPurchaseDocument({ id: detail.id, docCode: detail.code, sellerName: detail.partyName, sellerPhone: detail.partyPhone, sellerIdNo: "", deviceName: detail.items.map((i) => i.name).join(", "), imei: detail.items.find((i) => i.imei)?.imei || "", conditionNote: detail.items.map((i) => i.conditionNote).filter(Boolean).join("; "), price: detail.total, date: detail.date })}><Printer className="h-3 w-3 mr-1" />Alım Belgesi</Button>
+                    <Button size="sm" variant="outline" className="border-slate-600 text-slate-300" onClick={() => printPurchaseDocument({ id: detail.id, docCode: detail.code, sellerName: detail.partyName, sellerPhone: detail.partyPhone, sellerIdNo: "", deviceName: detail.items.map((i) => i.name).join(", "), imei: detail.items.find((i) => i.imei)?.imei || "", conditionNote: detail.items.map((i) => i.conditionNote).filter(Boolean).join("; "), price: detail.total, paid: detail.paid, lines: detail.items, date: detail.date })}><Printer className="h-3 w-3 mr-1" />Alım Sözleşmesi</Button>
                   )}
                 </div>
               </div>

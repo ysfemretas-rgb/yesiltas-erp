@@ -30,6 +30,8 @@ export interface DevicePurchase {
   conditionNote: string
   price: number
   date: string
+  paid?: number
+  lines?: { name: string; imei?: string; conditionNote?: string; quantity: number; unitCostTRY: number }[]
 }
 
 function newDocCode(): string {
@@ -127,7 +129,7 @@ export function printPurchaseDocument(p: DevicePurchase) {
 </style></head><body>
   ${toolbarHtml()}
   ${letterheadHtml(company)}
-  <div class="doc-title">İkinci El Cihaz Alım Belgesi</div>
+  <div class="doc-title">İkinci El Cihaz Alım Sözleşmesi</div>
   <div class="meta"><span>Belge No: <strong>${esc(p.docCode)}</strong></span><span>Tarih: <strong>${esc(p.date)}</strong></span></div>
   <table class="grid kv">
     <tr><td class="l">Satıcı (Ad Soyad)</td><td class="v">${esc(p.sellerName)}</td></tr>
@@ -137,12 +139,13 @@ export function printPurchaseDocument(p: DevicePurchase) {
     <tr><td class="l">IMEI / Seri No</td><td class="v">${esc(p.imei || "-")}</td></tr>
     <tr><td class="l">Cihaz Durumu</td><td class="v">${esc(p.conditionNote || "-")}</td></tr>
   </table>
-  <div class="totals"><div class="row strong"><span>Ödenen Tutar</span><span>${money(p.price)}</span></div></div>
+  ${p.lines?.length ? `<table class="grid"><tr><th>Cihaz / IMEI / Durum</th><th>Adet</th><th>Tutar</th></tr>${p.lines.map(i=>`<tr><td>${esc(i.name)}<br>${esc(i.imei || "IMEI kaydedilmedi")}<br>${esc(i.conditionNote || "Durum kaydedilmedi")}</td><td>${i.quantity}</td><td>${money(i.quantity*i.unitCostTRY)}</td></tr>`).join("")}</table>` : ""}
+  <div class="totals"><div class="row strong"><span>Alım Bedeli</span><span>${money(p.price)}</span></div>${p.paid === undefined ? "" : `<div class="row"><span>Ödenen</span><span>${money(p.paid)}</span></div><div class="row"><span>Kalan</span><span>${money(p.price-p.paid)}</span></div>`}</div>
   <div class="note">Satıcı, yukarıda bilgileri yazılı cihazın kendisine ait olduğunu, çalıntı/kayıp ya da haczli olmadığını, üzerinde üçüncü kişi hakkı bulunmadığını ve cihazı yukarıdaki bedel karşılığında devrettiğini kabul ve beyan eder.</div>
   <div class="sigs"><div class="sig"><div class="line"></div>Satıcı (Ad Soyad / İmza)</div><div class="sig"><div class="line"></div>Alan (Yetkili / İmza)</div></div>
   ${footerHtml("İkinci el cihaz alım belgesi — iki nüsha düzenlenir.", company)}
 </body></html>`
-  openPrintWindow(html)
+  openPrintWindow(html, 800, 900, -1)
 }
 
 export async function fetchDevicePurchases(): Promise<DevicePurchase[]> {

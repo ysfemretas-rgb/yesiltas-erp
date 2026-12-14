@@ -1707,7 +1707,7 @@ function RepairsPageContent() {
                       className="border-slate-600 text-slate-300 hover:text-white hover:bg-slate-500/10"
                       onClick={() => printRepairReceipt(repair)}
                     >
-                      <Printer className="w-3 h-3 mr-1" />Fiş
+                      <Printer className="w-3 h-3 mr-1" />Kabul belgesi
                     </Button>
                     {repair.status === "completed" && <Button size="sm" variant="outline" className="border-slate-600 text-slate-300" onClick={() => printRepairDelivery(repair)}>Teslim belgesi</Button>}
                     {repair.status !== "completed" && (
@@ -2039,7 +2039,7 @@ function RepairsPageContent() {
               ) : (
                 <SignaturePad onSaved={saveSignature} />
               )}
-              <p className="text-xs text-slate-500">İmza, Fiş yazdırıldığında "Teslim Eden (Müşteri)" alanında görünür.</p>
+              <p className="text-xs text-slate-500">İmza, Kabul belgesi yazdırıldığında "Teslim Eden (Müşteri)" alanında görünür.</p>
             </div>
 
             <div className="space-y-2">
