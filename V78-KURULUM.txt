@@ -1,0 +1,3 @@
+v78 sınırlı stok iyileştirmesi (v77 finans deneme sürümü üzerine).
+Yalnız app, lib, public klasörlerini proje üzerine kopyalayın. SQL yok. Commit, Push, Vercel Ready.
+Mevcut konum alanı kullanılır. Yeni rezervasyon, cihaz maliyeti veya maliyet dağıtımı yok. Tam derleme yapılmadı.

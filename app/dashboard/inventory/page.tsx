@@ -1,5 +1,6 @@
 "use client"
 
+import { suggestedOrderQuantity } from "@/lib/orderSuggestion"
 import { appConfirm } from "@/lib/appDialogs"
 import { ExpertiseFields } from "@/components/ExpertiseFields"
 import { Expertise, EMPTY_EXPERTISE, formatExpertise, validBattery } from "@/lib/expertise"
@@ -120,6 +121,8 @@ export default function InventoryPage() {
   const [quickSupplierName, setQuickSupplierName] = useState("")
   const [quickSupplierPhone, setQuickSupplierPhone] = useState("")
   const [filterCategory, setFilterCategory] = useState("all")
+  const [filterLocation, setFilterLocation] = useState("all")
+  const [orderMultiplier, setOrderMultiplier] = useState(2)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [bulkOpen, setBulkOpen] = useState(false)
   const [bulkSupplier, setBulkSupplier] = useState("")
@@ -320,7 +323,7 @@ export default function InventoryPage() {
     window.history.replaceState(null, "", window.location.pathname)
   }, [isLoaded])
 
-  useEffect(() => { setListPage(1) }, [searchTerm, filterCategory, viewTab])
+  useEffect(() => { setListPage(1) }, [searchTerm, filterCategory, filterLocation, viewTab])
 
   if (checking) {
     return (
@@ -348,6 +351,7 @@ export default function InventoryPage() {
   // Kur bilgisi artık merkezi useExchangeRates() hook'undan geliyor (yukarıda).
 
   const categories = Array.from(new Set(inventory.map(i => i.category)))
+  const locations = Array.from(new Set(inventory.map(i => (i.location || "").trim()).filter(Boolean))).sort((a,b)=>a.localeCompare(b,"tr"))
 
   const inventoryWithPrices = inventory.map(item => ({
     ...item,
@@ -360,10 +364,14 @@ export default function InventoryPage() {
       (item.productCode || "").toLowerCase().includes(search) ||
       (item.supplierBarcode || "").toLowerCase().includes(search) ||
       (item.manufacturerCode || "").toLowerCase().includes(search) || (item.compatibleModels || "").toLowerCase().includes(search) ||
+      (item.location || "").toLowerCase().includes(search) ||
+      (item.imei || "").toLowerCase().includes(search) ||
+      (item.sku || "").toLowerCase().includes(search) ||
       item.supplier.toLowerCase().includes(search)
     const matchesCategory = filterCategory === "all" || item.category === filterCategory
     const matchesTab = viewTab === "removed" ? removedIds.has(item.id) : !removedIds.has(item.id)
-    return matchesSearch && matchesCategory && matchesTab
+    const matchesLocation = filterLocation === "all" || (filterLocation === "none" ? !(item.location || "").trim() : `loc:${(item.location || "").trim()}` === filterLocation)
+    return matchesSearch && matchesCategory && matchesTab && matchesLocation
   })
 
   // "Çıkanlar" (iade/elden çıkarılan) ürünler stok uyarılarına ve toplamlara dahil edilmez.
@@ -486,7 +494,7 @@ export default function InventoryPage() {
       item.productCode ? `🔖 *Ürün kodumuz:* ${item.productCode}` : "",
       item.supplierBarcode ? `🔢 *Sizdeki kod/barkod:* ${item.supplierBarcode}` : "",
       `📉 *Mevcut stoğumuz:* ${item.quantity} adet (en az ${item.minQuantity} olmalı)`,
-      `🛒 *İstenen miktar:* yaklaşık ${Math.max(1, (item.minQuantity || 0) * 2 - item.quantity)} adet`,
+      `🛒 *İstenen miktar:* yaklaşık ${suggestedOrderQuantity(item.quantity, item.minQuantity, Math.max(2, orderMultiplier))} adet`,
       "",
       "Lütfen şunları bildirir misiniz?",
       "1️⃣ Bu ürün elinizde var mı?",
@@ -577,7 +585,7 @@ export default function InventoryPage() {
 
   // Kritik stoktaki ürünleri tedarikçiye göre gruplar (sipariş listesi)
   const orderGroups = () => {
-    const low = inventory.filter(i => i.minQuantity > 0 && i.quantity <= i.minQuantity)
+    const low = lowStockItems.filter(i => suggestedOrderQuantity(i.quantity, i.minQuantity, orderMultiplier) > 0)
     const map = new Map<string, InventoryItem[]>()
     low.forEach(i => {
       const key = i.supplier || "Tedarikçi seçilmemiş"
@@ -586,7 +594,7 @@ export default function InventoryPage() {
     return Array.from(map.entries()).map(([name, items]) => ({
       name,
       supplier: suppliers.find(s => s.name === name),
-      items: items.map(i => ({ item: i, suggest: Math.max(1, (i.minQuantity || 0) * 2 - i.quantity) })),
+      items: items.map(i => ({ item: i, suggest: suggestedOrderQuantity(i.quantity, i.minQuantity, orderMultiplier) })),
     }))
   }
 
@@ -1108,11 +1116,11 @@ export default function InventoryPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-slate-300">Konum</label>
+                  <label className="text-sm font-medium text-slate-300">Raf / Çekmece</label>
                   <Input
                     value={newItem.location || ""}
                     onChange={(e) => setNewItem({ ...newItem, location: e.target.value })}
-                    placeholder="Raf A-1"
+                    placeholder="Raf A-1 / Çekmece 2"
                     className="bg-slate-800 border-slate-600 text-white"
                   />
                 </div>
@@ -1493,7 +1501,7 @@ export default function InventoryPage() {
               <Search className="h-4 w-4 text-slate-500 shrink-0" />
               <Input
                 ref={searchInputRef}
-                placeholder="Ürün adı, kod, SKU veya tedarikçi ara..."
+                placeholder="Ürün, kod, IMEI, raf veya tedarikçi ara..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="flex-1 min-w-0 bg-slate-800 border-slate-700 text-white placeholder:text-slate-500"
@@ -1520,6 +1528,14 @@ export default function InventoryPage() {
                 ))}
               </SelectContent>
             </Select>
+              <Select value={filterLocation} onValueChange={setFilterLocation}>
+                <SelectTrigger aria-label="Raf ve çekmece filtresi" className="w-full sm:w-[180px] bg-slate-800 border-slate-700 text-white"><SelectValue /></SelectTrigger>
+                <SelectContent className="bg-slate-800 border-slate-700">
+                  <SelectItem value="all" className="text-white">Tüm konumlar</SelectItem>
+                  <SelectItem value="none" className="text-white">Konum atanmamış</SelectItem>
+                  {locations.map(loc => <SelectItem key={loc} value={`loc:${loc}`} className="text-white">{loc}</SelectItem>)}
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
@@ -1856,7 +1872,7 @@ export default function InventoryPage() {
                 </div>
               </div>
             ))}
-            <p className="text-xs text-slate-500">Önerilen adet: asgari stokun 2 katına tamamlamak için gereken miktar.</p>
+            <div className="space-y-2"><label className="text-sm text-slate-300">Hedef stok seviyesi</label><Select value={String(orderMultiplier)} onValueChange={v=>setOrderMultiplier(Number(v))}><SelectTrigger className="bg-slate-800 border-slate-700 text-white"><SelectValue /></SelectTrigger><SelectContent className="bg-slate-800 border-slate-700">{[1,2,3].map(n=><SelectItem key={n} value={String(n)} className="text-white">Asgari stok × {n}</SelectItem>)}</SelectContent></Select><p className="text-xs text-slate-400">Yalnızca aktif ve asgari seviyeye ulaşmış ürünler. Öneri otomatik sipariş oluşturmaz; satış hızı veya rezervasyon içermez.</p></div>
           </div>
         </DialogContent>
       </Dialog>
@@ -2154,7 +2170,7 @@ export default function InventoryPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-slate-300">Konum</label>
+                  <label className="text-sm font-medium text-slate-300">Raf / Çekmece</label>
                   <Input
                     value={editingItem.location}
                     onChange={(e) => setEditingItem({ ...editingItem, location: e.target.value })}
