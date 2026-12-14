@@ -1,0 +1,8 @@
+Yeşiltaş ERP v74 canlı Chrome Çalışma modu denetimi. Önce sürümü doğrula ve güncel yedek indir. Başlangıç ve bitiş müşteri, satış, servis, stok, alış, tedarikçi, kasa, borç ve görev sayaçlarını karşılaştır. Gerçek kayıt değiştirme, SQL çalıştırma, mesaj gönderme, silme veya geri yükleme yapma.
+1. IMEI boş mevcut serviste kabul belgesini aç: Müşteri İmzası ve Yetkili İmzası, Kaydedilmedi, logo ve tutarlar görünmeli. İmza alanı ödeme özetinden sonra, koşullardan önce olmalı. Yazdırma önizlemesinde imza bölünmemeli; fiziksel yazdırma yapma.
+2. Aynı servisin teslim belgesinde IMEI Kaydedilmedi ve iki imza etiketi görünmeli. IMEI dolu mevcut örnek varsa doğru değer gösterilmeli.
+3. Servis düzenleme ekranında kayıtlı parçaların maliyet toplamı ile parça sonrası katkıyı karşılaştır. Bedelsiz serviste gelir sıfır olmalı. Parça yoksa veya maliyet tutarsızsa katkı gösterilmemeli. Genel gider ve işçilik maliyeti hariç açıklaması olmalı. Kayıt değiştirmeden kapat.
+4. Servis Excel indir; okunabiliyorsa doğrulanamayan maliyet ve katkı hücrelerinin boş olduğunu ve başlıkların net kâr iddiası taşımadığını kontrol et. Dosya erişilemiyorsa test edilemedi yaz.
+5. v73 mobil regresyonu: 320/390/768/1366 px servis, müşteri, satış, alış, IMEI pencerelerinde yatay taşma kontrolü. Pil sağlığı -1, 101, 0, 100 taslak kontrolü. Vitrin 404, servis sorgu formu açık.
+6. Uygun mevcut kayıt varsa alım/satış sözleşmesi önizlemesini incele; yoksa test edilemedi. Test taramasını yalnız oku; işaretsiz KONTROL silme adayı olmamalı. Hiçbir silme yapma.
+7. Tek rapor: beklenen, gerçekleşen, durum, tekrar adımları, başlangıç/bitiş sayaçları. SQL atomikliği, kayıt kalıcılığı, gerçek dokunma ve geri yükleme doğrulanmadıysa açıkça belirt.

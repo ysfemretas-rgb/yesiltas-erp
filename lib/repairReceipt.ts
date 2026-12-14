@@ -34,7 +34,7 @@ export function printRepairReceipt(repair: ReceiptRepair) {
 <html lang="tr"><head><meta charset="utf-8" /><title>Cihaz Kabul Belgesi - ${esc(no)}</title>
 <style>
   @page { size: A5; margin: 12mm; }
-  ${docStyles()}
+  ${docStyles(`.sigs { break-inside: avoid; page-break-inside: avoid; margin-top: 12px; } .sig .line { border-top: 0; border-bottom: 1px solid #6b7280; height: 28px; }`)}
 </style></head><body>
   ${toolbarHtml()}
   ${letterheadHtml(company)}
@@ -46,7 +46,7 @@ export function printRepairReceipt(repair: ReceiptRepair) {
     <tr><td class="l">Telefon</td><td class="v">${esc(repair.phone1 || "-")}</td></tr>
     <tr><td class="l">Cihaz</td><td class="v">${esc(deviceName)}</td></tr>
     <tr><td class="l">Cihaz Türü</td><td class="v">${esc(repair.device || "-")}</td></tr>
-    <tr><td class="l">IMEI / Seri No</td><td class="v">${esc(repair.imei || "Kaydedilmedi")}</td></tr>
+    <tr><td class="l">IMEI / Seri No</td><td class="v">${esc(repair.imei?.trim() || "Kaydedilmedi")}</td></tr>
     <tr><td class="l">Bildirilen Arıza</td><td class="v">${esc(repair.issue || "-")}</td></tr>
     ${repair.notes ? `<tr><td class="l">Not</td><td class="v">${esc(repair.notes)}</td></tr>` : ""}
     ${repair.technician ? `<tr><td class="l">Teknisyen</td><td class="v">${esc(repair.technician)}</td></tr>` : ""}
@@ -63,6 +63,13 @@ export function printRepairReceipt(repair: ReceiptRepair) {
 
   ${company.iban ? `<div class="note" style="border-top:none;margin-top:6px">Havale/EFT: <strong>${esc(company.iban)}</strong>${company.accountName ? ` — ${esc(company.accountName)}` : ""}</div>` : ""}
 
+  <div class="sigs">
+    <div class="sig">${repair.signature
+      ? `<img src="${esc(repair.signature)}" alt="İmza" style="height:36px;max-width:100%;object-fit:contain;display:block;margin:0 auto" /><div style="border-top:1px solid #6b7280;margin-bottom:4px"></div>`
+      : `<div class="line"></div>`}Müşteri İmzası (Teslim Eden)</div>
+    <div class="sig"><div class="line"></div>Yetkili İmzası (Teslim Alan)</div>
+  </div>
+
   <div class="note">
     <strong>Teslim Koşulları</strong>
     <ol style="margin:4px 0 0 16px;padding:0;">
@@ -78,12 +85,6 @@ export function printRepairReceipt(repair: ReceiptRepair) {
     📱 Cihazınızın durumunu aramadan sorgulayabilirsiniz: <strong>${esc(origin)}/servis-sorgula</strong> — Servis No: <strong>${esc(no)}</strong>, Telefon son 4 hane.
   </div>
 
-  <div class="sigs">
-    <div class="sig">${repair.signature
-      ? `<img src="${esc(repair.signature)}" alt="İmza" style="height:36px;max-width:100%;object-fit:contain;display:block;margin:0 auto" /><div style="border-top:1px solid #6b7280;margin-bottom:4px"></div>`
-      : `<div class="line"></div>`}Teslim Eden (Müşteri)</div>
-    <div class="sig"><div class="line"></div>Teslim Alan (Yetkili)</div>
-  </div>
   ${footerHtml("Bu belge iki nüsha düzenlenir.", company)}
 </body></html>`
   openPrintWindow(html, 800, 900, -1)

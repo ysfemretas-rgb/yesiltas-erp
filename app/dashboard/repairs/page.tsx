@@ -62,6 +62,7 @@ import {
   QrCode,
   Printer
 } from "lucide-react"
+import { repairMargin } from "@/lib/repairMargin"
 import { printRepairDelivery } from "@/lib/repairDelivery"
 import { printRepairReceipt } from "@/lib/repairReceipt"
 import { BarcodeScannerDialog } from "@/components/BarcodeScannerDialog"
@@ -872,8 +873,8 @@ function RepairsPageContent() {
       "Aşama": stageLabel(stageOf(r)),
       "Tahmini Teslim": r.estimatedDelivery || "",
       "Ücret": r.cost,
-      "Parça Maliyeti": r.partsCost || 0,
-      "Kâr": r.paymentType === "gift" ? -(r.partsCost || 0) : r.cost - (r.partsCost || 0),
+      "Doğrulanabilen Parça Maliyeti": repairMargin(r)?.cost ?? "",
+      "Parça Sonrası Katkı (Net Kâr Değil)": repairMargin(r)?.margin ?? "",
       "Alınan": r.paid,
       "Kalan": r.remaining,
     })))
@@ -2021,12 +2022,13 @@ function RepairsPageContent() {
                 <Input type="number" inputMode="numeric" min={1} value={partQty} onChange={(e) => setPartQty(e.target.value)} className="w-16 bg-slate-800 border-slate-600 text-white" />
                 <Button type="button" disabled={partsBusy} onClick={addPart} className="bg-emerald-600 hover:bg-emerald-700"><Plus className="h-4 w-4" /></Button>
               </div>
-              {selectedRepair && (selectedRepair.partsCost || 0) > 0 && (
-                <div className="flex justify-between text-sm pt-1 border-t border-slate-700">
-                  <span className="text-slate-400">Parça maliyeti: <span className="text-amber-400">{formatCurrency(selectedRepair.partsCost || 0)}</span></span>
-                  <span className="text-slate-400">Tahmini kâr: <span className={selectedRepair.paymentType === "gift" || selectedRepair.cost - (selectedRepair.partsCost || 0) < 0 ? "text-red-400" : "text-emerald-400"}>{formatCurrency(selectedRepair.paymentType === "gift" ? -(selectedRepair.partsCost || 0) : selectedRepair.cost - (selectedRepair.partsCost || 0))}</span></span>
+              {selectedRepair && (() => {
+                const m = repairMargin(selectedRepair)
+                return <div className="text-sm pt-1 border-t border-slate-700 space-y-1">
+                  {m ? <><div>Parça maliyeti: {formatCurrency(m.cost)}</div><div className={m.margin < 0 ? "text-red-400" : "text-emerald-400"}>Parça sonrası katkı: {formatCurrency(m.margin)}</div><div className="text-xs text-slate-400">İşçilik maliyeti ve genel giderler dahil değildir.</div></> : <div className="text-amber-400">Parça maliyeti doğrulanamadı; katkı hesaplanmadı.</div>}
                 </div>
-              )}
+              })()}
+
             </div>
 
             <div className="space-y-2 p-3 rounded-lg border border-slate-700 bg-slate-800/50">

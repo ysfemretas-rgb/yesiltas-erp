@@ -1,0 +1,2 @@
+Yeşiltaş ERP v74 — sınırlı belge ve servis katkısı düzeltmesi
+Önce güncel yedek al. v73 kurulu olmalıdır. ZIP içindeki app, lib, public klasörlerini proje köküne birleştirerek kopyala. GitHub Desktop Commit ve Push, Vercel derlemesini kontrol et. SQL yok. Canlı test promptunu çalıştır. Geri dönüş için önceki Git commitini kullan. Finansal kayıt veya şema değiştirilmez.
