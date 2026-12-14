@@ -24,7 +24,7 @@ import { InventoryItem, fetchInventory } from "@/lib/inventory"
 import { Supplier, fetchSuppliers } from "@/lib/suppliers"
 import { fetchCustomers } from "@/lib/customers"
 import { paymentStatusOf } from "@/lib/purchaseMath"
-import { printPurchaseSlip } from "@/lib/purchaseDoc"
+import { printPurchaseSlip, printPurchaseExpertise } from "@/lib/purchaseDoc"
 import { printPurchaseDocument } from "@/lib/devicePurchases"
 import { exportToExcel } from "@/lib/exportExcel"
 import { localDateStr } from "@/lib/dates"
@@ -420,6 +420,7 @@ export default function PurchasesPage() {
                   {isManager && (
                     <Button size="sm" variant="outline" disabled={deleting} onClick={() => doDelete(detail)} className="border-red-700 text-red-400 hover:bg-red-900/30">{deleting ? "Siliniyor..." : "🗑️ Alışı Sil"}</Button>
                   )}
+                  {detail.kind === "customer" && <Button size="sm" variant="outline" onClick={() => printPurchaseExpertise(detail)}><Printer className="h-3 w-3 mr-1" />Ekspertiz Raporu</Button>}
                   {detail.kind === "customer" && (
                     <Button size="sm" variant="outline" className="border-slate-600 text-slate-300" onClick={() => printPurchaseDocument({ id: detail.id, docCode: detail.code, sellerName: detail.partyName, sellerPhone: detail.partyPhone, sellerIdNo: "", deviceName: detail.items.map((i) => i.name).join(", "), imei: detail.items.find((i) => i.imei)?.imei || "", conditionNote: detail.items.map((i) => i.conditionNote).filter(Boolean).join("; "), price: detail.total, date: detail.date })}><Printer className="h-3 w-3 mr-1" />Alım Belgesi</Button>
                   )}

@@ -1,7 +1,7 @@
 "use client"
 
 import { Input } from "@/components/ui/input"
-import { Expertise, TEST_LABELS, expertiseWarnings } from "@/lib/expertise"
+import { Expertise, TEST_LABELS, expertiseWarnings, validBattery } from "@/lib/expertise"
 
 // İkinci el cihaz alırken doldurulan ekspertiz listesi. Sonuç alım belgesine ve cihaz satılınca satış fişine yazılır.
 export function ExpertiseFields({ value, onChange }: { value: Expertise; onChange: (e: Expertise) => void }) {
@@ -12,10 +12,10 @@ export function ExpertiseFields({ value, onChange }: { value: Expertise; onChang
   return (
     <div className="space-y-2 rounded-lg border border-sky-800 bg-sky-950/30 p-3 text-sm">
       <div className="font-medium text-sky-200">🔎 Ekspertiz (cihazı alırken kontrol edin)</div>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <label className="space-y-1">
           <span className="text-xs text-slate-400">Pil sağlığı (%)</span>
-          <Input type="number" inputMode="numeric" min={0} max={100} data-allow-empty value={value.battery} onChange={(e) => set({ battery: e.target.value })} placeholder="Örn: 87" className="bg-slate-900 border-slate-600 text-white h-9" />
+          <Input type="text" inputMode="numeric" aria-invalid={!validBattery(value.battery)} value={value.battery} onChange={(e) => set({ battery: e.target.value })} placeholder="Örn: 87" className="bg-slate-900 border-slate-600 text-white h-9" />
         </label>
         <div className="space-y-1">
           <span className="text-xs text-slate-400">Face ID / Touch ID</span>

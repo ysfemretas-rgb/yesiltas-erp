@@ -2,7 +2,7 @@
 
 import { appConfirm } from "@/lib/appDialogs"
 import { ExpertiseFields } from "@/components/ExpertiseFields"
-import { Expertise, EMPTY_EXPERTISE, formatExpertise } from "@/lib/expertise"
+import { Expertise, EMPTY_EXPERTISE, formatExpertise, validBattery } from "@/lib/expertise"
 import { imeiLooksInvalid } from "@/lib/validation"
 import { addStockAlertOverride } from "@/lib/stockAlertOverrides"
 import { stockLevel } from "@/lib/stockLevel"
@@ -497,6 +497,7 @@ export default function InventoryPage() {
   }
 
   const handleDevicePurchase = async () => {
+    if (!validBattery(deviceExpertise.battery)) { showToast("Pil sağlığı 0–100 arasında tam sayı olmalıdır.", "error"); return }
     const price = Number(purchaseForm.price) || 0
     if (!purchaseForm.sellerName.trim() || !purchaseForm.deviceName.trim() || price <= 0) {
       showToast("Satıcı adı, cihaz adı ve ödenen tutar zorunludur.", "error")
@@ -1085,7 +1086,7 @@ export default function InventoryPage() {
                   )}
                 </div>
               </div>
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-slate-300">Miktar</label>
                   <Input
@@ -1166,7 +1167,7 @@ export default function InventoryPage() {
                   <DollarSign className="h-4 w-4" />
                   Fiyatlandırma
                 </label>
-                <div className="grid grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="space-y-2">
                     <label className="text-sm font-medium text-slate-300">Alış Fiyatı</label>
                     <Input
@@ -1802,7 +1803,7 @@ export default function InventoryPage() {
         <DialogContent className="max-w-lg bg-slate-900 border-slate-700 text-white max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle className="text-white">📱 İkinci El Cihaz Alımı</DialogTitle></DialogHeader>
           <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <Input placeholder="Satıcı Ad Soyad *" value={purchaseForm.sellerName} onChange={(e) => setPurchaseForm({ ...purchaseForm, sellerName: e.target.value })} className="bg-slate-800 border-slate-600 text-white" />
               <PhoneInput placeholder="Telefon" value={purchaseForm.sellerPhone} onChange={(e) => setPurchaseForm({ ...purchaseForm, sellerPhone: e.target.value })} className="bg-slate-800 border-slate-600 text-white" />
             </div>
@@ -1814,7 +1815,7 @@ export default function InventoryPage() {
             )}
             <ExpertiseFields value={deviceExpertise} onChange={setDeviceExpertise} />
             <Input placeholder="Ek not (aksesuar, kutu, fatura...)" value={purchaseForm.conditionNote} onChange={(e) => setPurchaseForm({ ...purchaseForm, conditionNote: e.target.value })} className="bg-slate-800 border-slate-600 text-white" />
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <Input type="number" inputMode="decimal" placeholder="Ödenen tutar (TL) *" value={purchaseForm.price} onChange={(e) => setPurchaseForm({ ...purchaseForm, price: e.target.value })} className="bg-slate-800 border-slate-600 text-white" />
               <Input type="number" inputMode="decimal" data-allow-empty placeholder="Satış fiyatı (boşsa +%20)" value={purchaseForm.salePrice} onChange={(e) => setPurchaseForm({ ...purchaseForm, salePrice: e.target.value })} className="bg-slate-800 border-slate-600 text-white" />
             </div>
@@ -2132,7 +2133,7 @@ export default function InventoryPage() {
                   )}
                 </div>
               </div>
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-slate-300">Miktar</label>
                   <Input
@@ -2167,7 +2168,7 @@ export default function InventoryPage() {
                   <DollarSign className="h-4 w-4" />
                   Fiyatlandırma
                 </label>
-                <div className="grid grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="space-y-2">
                     <label className="text-sm font-medium text-slate-300">Alış Fiyatı</label>
                     <Input

@@ -86,5 +86,5 @@ export function printRepairReceipt(repair: ReceiptRepair) {
   </div>
   ${footerHtml("Bu belge iki nüsha düzenlenir.", company)}
 </body></html>`
-  openPrintWindow(html)
+  openPrintWindow(html, 800, 900, -1)
 }

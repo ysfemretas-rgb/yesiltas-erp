@@ -1167,7 +1167,7 @@ function RepairsPageContent() {
                       <Plus className="h-4 w-4 mr-1" />Detayli Ekle
                     </Button>
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1">
                       <Label className="text-slate-300 text-xs">Ad Soyad <span className="text-red-400">*</span></Label>
                       <Input 
@@ -1201,7 +1201,7 @@ function RepairsPageContent() {
 
               {!isNewCustomer && customerName && (
                 <div className="rounded-lg border border-slate-600 bg-slate-800/50 p-3">
-                  <div className="grid grid-cols-3 gap-2 text-sm">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-sm">
                     <div><span className="text-slate-400">Ad:</span> <span className="text-white">{customerName}</span></div>
                     <div><span className="text-slate-400">Tel 1:</span> <span className="text-white">{phone1 || "-"}</span></div>
                     {phone2 && <div><span className="text-slate-400">Tel 2:</span> <span className="text-white">{phone2}</span></div>}
@@ -1226,7 +1226,7 @@ function RepairsPageContent() {
                 )
               })()}
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label className="text-slate-300">Cihaz Türü <span className="text-red-400">*</span></Label>
                   <Select value={device} onValueChange={setDevice}>
@@ -1360,7 +1360,7 @@ function RepairsPageContent() {
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label className="text-slate-300">Ücret (TL)</Label>
                   <Input type="number" value={cost} onChange={(e) => { setCost(e.target.value); setCostAuto(false) }} className="bg-slate-800 border-slate-600 text-white" placeholder="Örn: 4500" />
@@ -1403,7 +1403,7 @@ function RepairsPageContent() {
                 <Textarea value={issue} onChange={(e) => setIssue(e.target.value)} className="bg-slate-800 border-slate-600 text-white min-h-[80px]" placeholder="Cihazda yasanan sorunu detayli aciklayin..." />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label className="text-slate-300">Ödeme Sekli</Label>
                   <Select value={paymentType} onValueChange={setPaymentType}>
@@ -1436,7 +1436,7 @@ function RepairsPageContent() {
 
               {paymentType === "partial" && cost && paidAmount && (
                 <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3">
-                  <div className="grid grid-cols-3 gap-2 text-sm">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-sm">
                     <div><span className="text-slate-400">Toplam:</span> <span className="text-white font-bold">{formatCurrency(Math.max(0, (parseFloat(cost) || 0) - (parseFloat(discount) || 0)))}</span></div>
                     <div><span className="text-slate-400">Alınan:</span> <span className="text-emerald-400 font-bold">{formatCurrency(parseFloat(paidAmount) || 0)}</span></div>
                     {calculateRemaining(Math.max(0, (parseFloat(cost) || 0) - (parseFloat(discount) || 0)), parseFloat(paidAmount) || 0) >= 0 ? (
@@ -1761,7 +1761,7 @@ function RepairsPageContent() {
             <DialogTitle className="text-white pr-6">Tamir Düzenle{selectedRepair?.repairCode ? ` • ${selectedRepair.repairCode}` : ""}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label className="text-slate-300">Müşteri Adi <span className="text-red-400">*</span></Label>
                 <Input value={customerName} onChange={(e) => setCustomerName(e.target.value)} className="bg-slate-800 border-slate-600 text-white" />
@@ -1775,7 +1775,7 @@ function RepairsPageContent() {
               <Label className="text-slate-300">Telefon 2</Label>
               <PhoneInput value={phone2} onChange={(e) => setPhone2(e.target.value)} className="bg-slate-800 border-slate-600 text-white" placeholder="Ikinci telefon (opsiyonel)" />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label className="text-slate-300">Cihaz Türü <span className="text-red-400">*</span></Label>
                 <Select value={device} onValueChange={setDevice}>
@@ -1797,7 +1797,7 @@ function RepairsPageContent() {
                 <Input value={brand} onChange={(e) => setBrand(e.target.value)} className="bg-slate-800 border-slate-600 text-white" />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label className="text-slate-300">Model</Label>
                 <Input value={model} onChange={(e) => setModel(e.target.value)} className="bg-slate-800 border-slate-600 text-white" />
@@ -1841,7 +1841,7 @@ function RepairsPageContent() {
               <Label className="text-slate-300">Arıza Açıklaması <span className="text-red-400">*</span></Label>
               <Textarea value={issue} onChange={(e) => setIssue(e.target.value)} className="bg-slate-800 border-slate-600 text-white" />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label className="text-slate-300">Ödeme Sekli</Label>
                 <Select value={paymentType} onValueChange={setPaymentType}>
@@ -1874,7 +1874,7 @@ function RepairsPageContent() {
 
             {paymentType === "partial" && cost && paidAmount && (
               <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3">
-                <div className="grid grid-cols-3 gap-2 text-sm">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-sm">
                   <div><span className="text-slate-400">Toplam:</span> <span className="text-white font-bold">{formatCurrency(Math.max(0, (parseFloat(cost) || 0) - (parseFloat(discount) || 0)))}</span></div>
                   <div><span className="text-slate-400">Alınan:</span> <span className="text-emerald-400 font-bold">{formatCurrency(parseFloat(paidAmount) || 0)}</span></div>
                   {calculateRemaining(Math.max(0, (parseFloat(cost) || 0) - (parseFloat(discount) || 0)), parseFloat(paidAmount) || 0) >= 0 ? (
@@ -1906,7 +1906,7 @@ function RepairsPageContent() {
                   {QUOTE_LABELS[selectedRepair.quote.status]} — {formatCurrency(selectedRepair.quote.amount)} ({selectedRepair.quote.createdAt}{selectedRepair.quote.decidedAt ? ` → ${selectedRepair.quote.decidedAt}${selectedRepair.quote.decidedBy ? `, ${selectedRepair.quote.decidedBy}` : ""}` : ""})
                 </div>
               )}
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <Input type="number" inputMode="decimal" placeholder="Tutar (TL)" value={quoteAmount} onChange={(e) => setQuoteAmount(e.target.value)} className="bg-slate-800 border-slate-600 text-white" />
                 <Input placeholder="Teşhis / yapılacak işlem" value={quoteNote} onChange={(e) => setQuoteNote(e.target.value)} className="bg-slate-800 border-slate-600 text-white col-span-2" />
               </div>
@@ -1938,7 +1938,7 @@ function RepairsPageContent() {
                   </div>
                 )
               })()}
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <Input type="number" inputMode="decimal" placeholder="Ek tutar (TL)" value={extraCostAmount} onChange={(e) => setExtraCostAmount(e.target.value)} className="bg-slate-800 border-slate-600 text-white" />
                 <Input placeholder="Sebep (örn: anakart arızası çıktı)" value={extraCostNote} onChange={(e) => setExtraCostNote(e.target.value)} className="bg-slate-800 border-slate-600 text-white col-span-2" />
               </div>

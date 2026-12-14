@@ -1,0 +1,4 @@
+Yeşiltaş ERP v72 — v71 üzerine değişen dosyalar.
+Güncel yedek al. app, components, lib, public klasörlerini proje köküne kopyala; GitHub Desktop commit/push, Vercel dağıtımı, ardından test promptu. Yeni SQL yok.
+Kapsam: mobil ortak pencere sınırı ve ilgili form gridleri, pil sağlığı doğrulaması (boş veya 0–100 tam sayı), kayıtlı alış ekspertiz raporu, alış fişinde durum notu, servis belgelerinde manuel yazdırma, mevcut kayıtlı ikinci IMEI notlarında arama.
+Sınırlar: tam Vercel derlemesi ve canlı test yapılmadı. İkinci IMEI yalnızca mevcut alanlarda veya biçimlendirilmiş notlarda bulunursa eşleşir; geçmiş kayıtlar dönüştürülmedi. Test temizleme, vitrin RPC izinleri, finansal atomiklik, yeni sözleşmeler ve cihaz kârı değiştirilmedi. Mevcut alım belgesi korunmuştur.

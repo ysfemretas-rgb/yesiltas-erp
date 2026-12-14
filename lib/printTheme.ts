@@ -192,7 +192,7 @@ export function openPrintWindow(html: string, width = 800, height = 900, autoPri
   const shareJs = html.includes('id="btnShareDoc"') ? `<script>${DOC_SHARE_SCRIPT}</script>` : ""
   const withAuto = html.replace(
     "</body>",
-    () => `<script>window.addEventListener("load", function () { var m = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent); if (!m) { setTimeout(function () { window.print(); }, ${autoPrintDelay}); } });</script>${shareJs}</body>`
+    () => `<script>window.addEventListener("load", function () { var m = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent); if (!m && ${autoPrintDelay} >= 0) { setTimeout(function () { window.print(); }, ${autoPrintDelay}); } });</script>${shareJs}</body>`
   )
   win.document.write(withAuto)
   win.document.close()

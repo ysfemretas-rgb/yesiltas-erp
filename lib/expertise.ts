@@ -39,12 +39,16 @@ export function isExpertiseEmpty(e: Expertise): boolean {
   return !e.battery && !e.biometric && !e.screen && !e.accountLock && !e.imeiChecked && !Object.values(e.tests).some(Boolean) && !e.cosmetic.trim() && ![e.capacity,e.color,e.imei2,e.accessories,e.defects].some(v => v?.trim())
 }
 
+export function validBattery(value: string): boolean {
+  return value.trim() === "" || (/^\d{1,3}$/.test(value.trim()) && Number(value) <= 100)
+}
+
 // Belgeye ve fişe yazılacak tek satırlık özet
 export function formatExpertise(e: Expertise): string {
   if (isExpertiseEmpty(e)) return ""
   const parts: string[] = []
   const bat = Number(String(e.battery).replace(",", "."))
-  if (e.battery !== "" && Number.isFinite(bat) && bat >= 0 && bat <= 100) parts.push(`Pil %${Math.round(bat)}`)
+  if (e.battery.trim() !== "" && validBattery(e.battery)) parts.push(`Pil %${Math.round(bat)}`)
   if (e.biometric) parts.push(`Face/Touch ID: ${e.biometric === "ok" ? "Çalışıyor" : "Çalışmıyor"}`)
   if (e.screen) parts.push(`Ekran: ${e.screen === "original" ? "Orijinal" : e.screen === "changed" ? "Değişmiş" : "Bilinmiyor"}`)
   if (e.accountLock) parts.push(`Hesap kilidi: ${e.accountLock === "clean" ? "Yok" : "VAR"}`)
@@ -62,8 +66,8 @@ export function expertiseWarnings(e: Expertise): string[] {
   if (e.accountLock === "locked") w.push("iCloud / Google hesap kilidi VAR: kilitli cihaz kullanılamaz ve satılamaz, alım önerilmez.")
   if (!e.imeiChecked) w.push("IMEI sorgulanmadı (e-Devlet / BTK IMEI sorgusu): kayıtsız ya da kayıp/çalıntı bildirimli cihaz riski.")
   const bat = Number(String(e.battery).replace(",", "."))
-  if (e.battery !== "" && Number.isFinite(bat) && bat < 80) w.push(`Pil sağlığı düşük (%${Math.round(bat)}): fiyata yansıtın ya da pil değişimi gerekebilir.`)
-  if (e.battery !== "" && (!Number.isFinite(bat) || bat < 0 || bat > 100)) w.push("Pil sağlığı 0–100 arasında olmalıdır; geçersiz değer belgeye yazılmaz.")
+  if (e.battery.trim() !== "" && validBattery(e.battery) && bat < 80) w.push(`Pil sağlığı düşük (%${Math.round(bat)}): fiyata yansıtın ya da pil değişimi gerekebilir.`)
+  if (!validBattery(e.battery)) w.push("Pil sağlığı 0–100 arasında olmalıdır; geçersiz değerle alım kaydedilemez.")
   if (e.biometric === "fail") w.push("Face ID / Touch ID çalışmıyor: değeri ciddi düşer.")
   return w
 }

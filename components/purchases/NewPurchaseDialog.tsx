@@ -2,7 +2,7 @@
 
 import { appConfirm } from "@/lib/appDialogs"
 import { ExpertiseFields } from "@/components/ExpertiseFields"
-import { Expertise, EMPTY_EXPERTISE, formatExpertise } from "@/lib/expertise"
+import { Expertise, EMPTY_EXPERTISE, formatExpertise, validBattery } from "@/lib/expertise"
 import { fetchRepairs, updateRepair, changeRepairParts, Repair } from "@/lib/repairs"
 import { supabase } from "@/lib/supabase"
 import { partFeeChange, roundMoney } from "@/lib/repairPartPricing"
@@ -97,6 +97,7 @@ function LineEditor({
   }
 
   const add = () => {
+    if (kind === "customer" && !validBattery(expertise.battery)) return notify("Pil sağlığı 0–100 arasında tam sayı olmalıdır.", "error")
     const quantity = Math.floor(Number(qty))
     if (!(quantity > 0)) return notify("Adet girin.", "error")
     if (!(price >= 0) || unitPrice === "") return notify("Birim alış fiyatını girin.", "error")
@@ -157,7 +158,7 @@ function LineEditor({
         </>
       )}
 
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         <Input type="number" inputMode="numeric" min={1} value={qty} onChange={(e) => setQty(e.target.value)} placeholder="Adet" className="bg-slate-800 border-slate-600 text-white" />
         <Input type="number" inputMode="decimal" value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} placeholder="Birim alış" className="bg-slate-800 border-slate-600 text-white" />
         <Select value={currency} onValueChange={(v) => setCurrency(v as Currency)}>
@@ -190,14 +191,14 @@ function LineEditor({
       )}
 
       {mode === "new" ? (
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <Input type="number" inputMode="decimal" value={margin} onChange={(e) => setMargin(e.target.value)} placeholder="Kâr %" className="bg-slate-800 border-slate-600 text-white" />
           <Input type="number" inputMode="decimal" value={salePrice} onChange={(e) => setSalePrice(e.target.value)} data-allow-empty placeholder={`Satış: ${auto || "—"}`} className="bg-slate-800 border-slate-600 text-white" />
           <Input type="number" inputMode="numeric" value={minQty} onChange={(e) => setMinQty(e.target.value)} data-allow-empty placeholder="Min. stok (boş = otomatik)" className="bg-slate-800 border-slate-600 text-white" />
         </div>
       ) : (
         existing && (
-          <div className="grid grid-cols-2 gap-2 items-center">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 items-center">
             <Input type="number" inputMode="decimal" value={salePrice} onChange={(e) => setSalePrice(e.target.value)} data-allow-empty placeholder={`Yeni satış fiyatı (boş = ${money(existing.salePrice)} kalsın)`} className="bg-slate-800 border-slate-600 text-white col-span-2" />
           </div>
         )
@@ -413,7 +414,7 @@ export function NewPurchaseDialog({
                   <Button type="button" size="sm" onClick={addQuickSupplier} className="bg-emerald-600 hover:bg-emerald-700">✅ Ekle</Button>
                 </div>
               )}
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <Input placeholder="Fatura / İrsaliye no (ops.)" value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} className="bg-slate-800 border-slate-600 text-white" />
                 <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="bg-slate-800 border-slate-600 text-white" />
               </div>
@@ -427,7 +428,7 @@ export function NewPurchaseDialog({
                 onChange={(id, c) => { setCustomerId(id); setPartyName(c.name); setPartyPhone(c.phone || c.phone1 || "") }}
                 placeholder="Kayıtlı müşteriden seç (veya aşağıya elle yaz)..."
               />
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <Input placeholder="Ad Soyad *" value={partyName} onChange={(e) => { setPartyName(e.target.value); setCustomerId("") }} className="bg-slate-800 border-slate-600 text-white" />
                 <PhoneInput placeholder="Telefon" value={partyPhone} onChange={(e) => setPartyPhone(e.target.value)} className="bg-slate-800 border-slate-600 text-white" />
               </div>
@@ -443,7 +444,7 @@ export function NewPurchaseDialog({
                 <div className="space-y-2 p-3 rounded-lg border border-slate-700 bg-slate-800/50">
                   <p className="text-xs text-slate-400">Her satıra bir ürün: <b>ürün adı; adet; birim fiyat; iskonto %</b> (iskonto isteğe bağlı). Notlar ya da Excel'den kopyalayıp yapıştırabilirsiniz. Envanterde aynı adlı ürün varsa stoğuna eklenir, yoksa yeni ürün açılır.</p>
                   <textarea value={pasteText} onChange={(e) => setPasteText(e.target.value)} rows={6} placeholder={"Ekran Koruyucu A24; 10; 45,50; 5\nKılıf iPhone 13; 3; 120"} className="w-full rounded-md bg-slate-900 border border-slate-600 text-white text-sm p-2" />
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <Select value={pasteCurrency} onValueChange={(v) => setPasteCurrency(v as Currency)}>
                       <SelectTrigger className="bg-slate-800 border-slate-600 text-white"><SelectValue /></SelectTrigger>
                       <SelectContent className="bg-slate-800 border-slate-600">
