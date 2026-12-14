@@ -2,7 +2,7 @@
 
 import { appConfirm } from "@/lib/appDialogs"
 import { StatListDialog, StatRow } from "@/components/StatListDialog"
-import { useEffect, useState } from "react"
+import { useEffect, useState, useRef } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
-import { Plus, Trash2, ListChecks, User } from "lucide-react"
+import { Plus, Trash2, ListChecks, User, Pencil } from "lucide-react"
 import { Toast, useToast } from "@/components/toast"
 import { usePageAccess } from "@/hooks/usePageAccess"
 import { useIsManager } from "@/hooks/useIsManager"
@@ -35,6 +35,9 @@ export default function TasksPage() {
   const { authorized, checking } = usePageAccess("Görevler")
   const isManager = useIsManager()
 
+  const editLock = useRef(false)
+  const [editing, setEditing] = useState<Task | null>(null)
+  const [savingEdit, setSavingEdit] = useState(false)
   const [statKey, setStatKey] = useState<string | null>(null)
   const [tasks, setTasks] = useState<Task[]>([])
   const [staff, setStaff] = useState<StaffMember[]>([])
@@ -84,6 +87,21 @@ export default function TasksPage() {
       console.error(e)
       showToast("Görev eklenirken bir sorun oluştu.", "error")
     }
+  }
+
+  const saveEdit = async () => {
+    if (!editing || !editing.title.trim() || editLock.current) return
+    editLock.current = true
+    setSavingEdit(true)
+    try {
+      const updated = await updateTask(editing.id, { title: editing.title.trim(), description: editing.description })
+      setTasks(prev => prev.map(t => t.id === updated.id ? updated : t))
+      setEditing(null)
+      showToast("Görev güncellendi.", "success")
+    } catch (e) {
+      console.error(e)
+      showToast("Görev güncellenemedi. Yeniden deneyin.", "error")
+    } finally { editLock.current = false; setSavingEdit(false) }
   }
 
   const handleStatusChange = async (id: string, status: Task["status"]) => {
@@ -214,6 +232,18 @@ export default function TasksPage() {
         </Dialog>
       </div>
 
+      <Dialog open={!!editing} onOpenChange={open => { if (!open && !editLock.current) setEditing(null) }}>
+        <DialogContent className="max-w-md bg-slate-900 border-slate-700 text-white">
+          <DialogHeader><DialogTitle>Görevi Düzenle</DialogTitle></DialogHeader>
+          {editing && <div className="space-y-3">
+            <Label htmlFor="edit-task-title">Başlık</Label>
+            <Input id="edit-task-title" value={editing.title} disabled={savingEdit} onChange={e => setEditing({...editing, title:e.target.value})}/>
+            <Label htmlFor="edit-task-description">Açıklama</Label>
+            <Textarea id="edit-task-description" value={editing.description} disabled={savingEdit} onChange={e => setEditing({...editing, description:e.target.value})}/>
+            <div className="flex gap-2 justify-end"><Button variant="outline" disabled={savingEdit} onClick={() => setEditing(null)}>İptal</Button><Button disabled={savingEdit || !editing.title.trim()} onClick={saveEdit}>Kaydet</Button></div>
+          </div>}
+        </DialogContent>
+      </Dialog>
       <div className="grid grid-cols-3 gap-3">
         <Card onClick={() => setStatKey("pending")} className="cursor-pointer hover:border-slate-500 transition-colors bg-slate-900 border-slate-700">
           <CardContent className="p-4">
@@ -293,6 +323,7 @@ export default function TasksPage() {
                         {task.dueDate && <span className="text-xs text-slate-500">📅 {task.dueDate}</span>}
                       </div>
                     </div>
+                    {isManager && <Button size="sm" variant="outline" onClick={() => setEditing({...task})}><Pencil className="h-4 w-4 mr-1"/>Düzenle</Button>}
                     {isManager && (
                     <Button size="sm" variant="outline" onClick={() => handleDeleteTask(task.id)} className="border-red-600 text-red-400 hover:text-red-300 hover:bg-red-500/10">
                       <Trash2 className="h-4 w-4" />

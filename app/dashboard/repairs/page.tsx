@@ -1557,7 +1557,7 @@ function RepairsPageContent() {
             <SelectValue placeholder="Durum filtresi" />
           </SelectTrigger>
           <SelectContent className="bg-slate-900 border-slate-700">
-            <SelectItem value="all">Tumu</SelectItem>
+            <SelectItem value="all">Tümü</SelectItem>
             <SelectItem value="waiting">Bekliyor</SelectItem>
             <SelectItem value="in_progress">Devam Ediyor</SelectItem>
             <SelectItem value="completed">Tamamlandı</SelectItem>

@@ -274,7 +274,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           ⚠️ İnternet bağlantısı yok — değişiklikler kaydedilmiyor olabilir.
         </div>
       )}
-      <div className="flex h-screen bg-background transition-colors">
+      <div className="flex h-screen w-full min-w-0 max-w-full bg-background transition-colors">
         {mobileOpen && (
           <div 
             className="fixed inset-0 bg-black/50 z-40 lg:hidden" 

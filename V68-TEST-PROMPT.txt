@@ -1,0 +1,8 @@
+Yeşiltaş ERP v68 sınırlı düzeltme paketini Chrome Çalışma modunda denetle. Güncel yedek indir ve başlangıç işletme değerlerini kaydet. Gerçek kayıtları değiştirme, finansal işlem yapma, mesaj gönderme, SQL veya ayar değiştirme.
+1. Sürümü doğrula. Önceki oturumdan kalan TEST görevlerini yalnızca kimlikleri kesin ise kullan. Belirsizse yazma testlerini atla.
+2. Yönetici olarak görev düzenleme formunu aç. İptal ile değişiklik olmadığını doğrula. Geçici KONTROL görevinde başlık/açıklamayı değiştir, kaydet, yenile. Durum, atama, tarih ve önceliğin korunduğunu doğrula. Sonra eski metni geri getir.
+3. Tarama zamanının gösterildiğini doğrula. Kimliği doğrulanmış geçici görev dışında kayıt değiştirme. İlk sekmede tara, ikinci sekmede geçici kontrol görevini değiştir. Eski taramayla temizleme isteğinin reddedilmesini kontrol et; beklenmeyen sayaç varsa silme isteği gönderme. Kimlik önizlemesi bu sürümde yoktur; başarılı gösterme. Toplu silme yapma.
+4. Ana sayfada Bugün Randevu, Tümünü Gör ve Teknik Serviste Tümü etiketlerini kontrol et.
+5. Raporlar Servis ve Satış İşlemleri sayacının filtreli servis ve satış toplamı olduğunu kontrol et. Kasa hareket sayısı ile aynı metrik olmadığını belirt. 600 TL alacak farkını salt okunur kayıt bazında incele; sebep doğrulanamazsa raporla.
+6. 320,390,768,1366 CSS px genişliklerinde tüm sayfaların scrollWidth-clientWidth farkını ölç. Görünür kesilme olup olmadığını kaydet.
+7. Başlangıç ve bitiş işletme değerlerini karşılaştır. Kalan geçici kayıtları belirt. Tek Türkçe PDF raporu hazırla. Yapılmayan testleri başarılı gösterme.

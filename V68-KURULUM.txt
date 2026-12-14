@@ -1,0 +1,5 @@
+YEŞİLTAŞ ERP v68 — sınırlı düzeltme paketi
+Temel: v67 ve önceki ZIP'lerin üzerine uygulanır. Önce güncel yedek alın.
+app, components, lib, public klasörlerini mevcut proje köküne kopyalayın. Commit/Push yapın ve Vercel derlemesini kontrol edin. Yeni SQL yok; mevcut v67 RPC korunur.
+Düzeltmeler: yönetici için görev başlık/açıklama düzenleme; diğer alanlar gönderilmez. Türkçe etiketler; rapor işlem sayacı kapsamı; ortak yerleşim genişliği; tarama zamanı.
+Sınırlar: 768 px taşma düzeltmesi tarayıcıda doğrulanmadı. Kayıt kimliği önizlemesi, benzersiz test oturumu, finansal mutabakat, yeni katalog/vitrin ve diğer yeni modüller tamamlanmadı. Canlı SQL, tam derleme ve tarayıcı testi yapılmadı. Kalıcı otomatik test altyapısı kullanıcı isteğiyle kapsam dışı.

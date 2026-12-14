@@ -720,7 +720,7 @@ export default function ReportsPage() {
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-slate-400">Toplam İşlem</p>
+                  <p className="text-sm text-slate-400">Servis ve Satış İşlemleri</p>
                   <p className="text-2xl font-bold text-blue-400 mt-1">
                     {totalRepairs + totalSales}
                   </p>

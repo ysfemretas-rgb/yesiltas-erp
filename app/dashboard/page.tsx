@@ -295,7 +295,7 @@ export default function DashboardPage() {
           <Card className="bg-slate-900 border-slate-700 hover:border-pink-500/50 transition-colors cursor-pointer">
             <CardHeader className="pb-1 lg:pb-2">
               <CardTitle className="text-xs lg:text-sm text-slate-400 flex items-center justify-between">
-                Bugun Randevu
+                Bugün Randevu
                 <Calendar className="h-3 w-3 lg:h-4 lg:w-4 text-pink-500" />
               </CardTitle>
             </CardHeader>
@@ -313,7 +313,7 @@ export default function DashboardPage() {
           <CardTitle className="text-white text-base lg:text-lg flex items-center justify-between">
             <span>Son İşlemler</span>
             <Link href="/dashboard/repairs">
-              <span className="text-xs text-blue-400 hover:text-blue-300">Tumunu Gor →</span>
+              <span className="text-xs text-blue-400 hover:text-blue-300">Tümünü Gör →</span>
             </Link>
           </CardTitle>
         </CardHeader>
