@@ -86,3 +86,5 @@ img, video, canvas { max-width: 100%; }
   [data-erp-dialog="true"] .flex:not(.flex-col):not(.flex-col-reverse) { flex-wrap: wrap; }
   [data-erp-dialog="true"] > button.absolute { min-height: 24px; }
 }
+/* v76: viewport değişiminde eski konumun animasyonla taşınmasını engelle. */
+[data-erp-dialog="true"] { transition: none !important; animation: none !important; }

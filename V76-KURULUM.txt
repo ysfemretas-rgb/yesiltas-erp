@@ -1,0 +1,1 @@
+v75 üzerine app, lib, public klasörlerini kopyalayın. SQL yok. GitHub Commit/Push, Vercel dağıtımı ardından hedefli promptu kullanın. Bu paket sadece kasa formu ve pencere düzeltmesidir. Tam derleme ve canlı kayıt testi yapılmadı.

@@ -39,7 +39,7 @@ import { CashCountDialog } from "@/components/finance/CashCountDialog"
 import { PaymentCalendarDialog } from "@/components/finance/PaymentCalendarDialog"
 import { Transaction, fetchTransactions, createTransaction, updateTransaction, deleteTransaction } from "@/lib/finance"
 
-import { accountLabels, accountOf, validManualAmount, type FinanceAccount } from "@/lib/financeAccounts"
+import { accountLabels, accountOf, parseManualAmount, type FinanceAccount } from "@/lib/financeAccounts"
 
 const categories = ["Tamir Geliri", "Satış Geliri", "Parça Maliyeti", "Kira", "Fatura", "Maaş", "Kargo", "Gümrük", "POS Komisyonu", "Banka Masrafı", "Sarf Malzeme", "Diğer"]
 
@@ -57,6 +57,8 @@ export default function FinancePage() {
   const [filterCategory, setFilterCategory] = useState<string>("all")
   const [filterSource, setFilterSource] = useState<string>("all")
   const [searchTerm, setSearchTerm] = useState("")
+  const [newAmountText, setNewAmountText] = useState("")
+  const [editAmountText, setEditAmountText] = useState("")
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null)
@@ -74,6 +76,16 @@ export default function FinancePage() {
     date: localDateStr(),
     source: "manual",
   })
+
+  const resetNewDraft = () => {
+    setNewAmountText("")
+    setNewTransaction({ type: "income", category: "Tamir Geliri", date: localDateStr(), source: "manual" })
+  }
+  const changeNewOpen = (open: boolean) => {
+    if (savingRef.current) return
+    resetNewDraft()
+    setIsDialogOpen(open)
+  }
 
   // Supabase'den yükle (eski localStorage verisi varsa bir kere otomatik aktarılır)
   useEffect(() => {
@@ -145,7 +157,7 @@ export default function FinancePage() {
     }, {} as Record<string, number>)
 
   const handleAddTransaction = async () => {
-    if (!newTransaction.description?.trim() || !validManualAmount(newTransaction.amount)) {
+    if (!newTransaction.description?.trim() || parseManualAmount(newAmountText) === null) {
       showToast("Lütfen açıklama ve tutar girin!", "error")
       return
     }
@@ -155,7 +167,7 @@ export default function FinancePage() {
       const transaction = await createTransaction({
         account: accountOf(newTransaction.account),
         description: newTransaction.description,
-        amount: Number(newTransaction.amount),
+        amount: parseManualAmount(newAmountText)!,
         type: newTransaction.type as "income" | "expense",
         category: newTransaction.category || "Diğer",
         date: newTransaction.date || localDateStr(),
@@ -169,6 +181,7 @@ export default function FinancePage() {
         date: localDateStr(),
         source: "manual",
       })
+      setNewAmountText("")
       setIsDialogOpen(false)
       showToast("İşlem eklendi.", "success")
     } catch (e) {
@@ -179,13 +192,13 @@ export default function FinancePage() {
 
   const handleUpdateTransaction = async () => {
     if (!editingTransaction) return
-    if (!editingTransaction.description?.trim() || !validManualAmount(editingTransaction.amount)) {
+    if (!editingTransaction.description?.trim() || parseManualAmount(editAmountText) === null) {
       showToast("Lütfen açıklama ve tutar girin!", "error")
       return
     }
     try {
       const before = transactions.find(t => t.id === editingTransaction.id)
-      const updated = await updateTransaction(editingTransaction.id, editingTransaction)
+      const updated = await updateTransaction(editingTransaction.id, { ...editingTransaction, amount: parseManualAmount(editAmountText)! })
       if (before) {
         logChange("Finans", "updated", `Kasa kaydı düzenlendi: ${before.description}`, diffFields(
           before as any,
@@ -219,6 +232,7 @@ export default function FinancePage() {
   }
 
   const openEditDialog = (transaction: Transaction) => {
+    setEditAmountText(String(transaction.amount))
     setEditingTransaction({ ...transaction })
     setIsEditOpen(true)
   }
@@ -279,7 +293,7 @@ export default function FinancePage() {
         <Button variant="outline" onClick={exportFinance} className="border-slate-600 text-slate-300 hover:text-white">
           <Download className="mr-2 h-4 w-4" />Excel
         </Button>
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+        <Dialog open={isDialogOpen} onOpenChange={changeNewOpen}>
           <DialogTrigger asChild>
             <Button className="bg-blue-600 hover:bg-blue-700">
               <Plus className="mr-2 h-4 w-4" />
@@ -310,12 +324,14 @@ export default function FinancePage() {
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-slate-300">Tutar <span className="text-red-400">*</span></label>
                   <Input
-                    type="number"
-                    value={newTransaction.amount || ""}
-                    onChange={(e) => setNewTransaction({ ...newTransaction, amount: Number(e.target.value) })}
+                    type="text" inputMode="decimal"
+                    value={newAmountText}
+                    aria-invalid={newAmountText !== "" && parseManualAmount(newAmountText) === null}
+                    onChange={(e) => setNewAmountText(e.target.value)}
                     placeholder="0.00"
                     className="bg-slate-800 border-slate-600 text-white"
                   />
+                  {newAmountText !== "" && parseManualAmount(newAmountText) === null && <p role="alert" className="text-xs text-red-400">Sıfırdan büyük, en fazla iki ondalıklı tutar girin (ör. 12,50).</p>}
                 </div>
               </div>
               <div className="space-y-2">
@@ -364,7 +380,7 @@ export default function FinancePage() {
                 />
               </div>
               <div className="space-y-2"><label className="text-sm text-slate-300">Hesap grubu</label><Select value={accountOf(newTransaction.account)} onValueChange={value => setNewTransaction({ ...newTransaction, account: value as FinanceAccount })}><SelectTrigger className="bg-slate-800 border-slate-600 text-white"><SelectValue /></SelectTrigger><SelectContent className="bg-slate-800 border-slate-600">{Object.entries(accountLabels).map(([key,label]) => <SelectItem key={key} value={key} className="text-white">{label}</SelectItem>)}</SelectContent></Select></div>
-              <Button disabled={saving} onClick={handleAddTransaction} className="w-full bg-blue-600 hover:bg-blue-700">
+              <Button disabled={saving || parseManualAmount(newAmountText) === null || !newTransaction.description?.trim()} onClick={handleAddTransaction} className="w-full bg-blue-600 hover:bg-blue-700">
                 <Save className="mr-2 h-4 w-4" />Kaydet
               </Button>
             </div>
@@ -658,11 +674,13 @@ export default function FinancePage() {
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-slate-300">Tutar <span className="text-red-400">*</span></label>
                   <Input
-                    type="number"
-                    value={editingTransaction.amount}
-                    onChange={(e) => setEditingTransaction({ ...editingTransaction, amount: Number(e.target.value) })}
+                    type="text" inputMode="decimal"
+                    value={editAmountText}
+                    aria-invalid={editAmountText !== "" && parseManualAmount(editAmountText) === null}
+                    onChange={(e) => setEditAmountText(e.target.value)}
                     className="bg-slate-800 border-slate-600 text-white"
                   />
+                  {editAmountText !== "" && parseManualAmount(editAmountText) === null && <p role="alert" className="text-xs text-red-400">Sıfırdan büyük, en fazla iki ondalıklı tutar girin (ör. 12,50).</p>}
                 </div>
               </div>
               <div className="space-y-2">
@@ -708,7 +726,7 @@ export default function FinancePage() {
                   className="bg-slate-800 border-slate-600 text-white"
                 />
               </div>
-              <Button onClick={handleUpdateTransaction} className="w-full bg-blue-600 hover:bg-blue-700">
+              <Button disabled={parseManualAmount(editAmountText) === null || !editingTransaction.description?.trim()} onClick={handleUpdateTransaction} className="w-full bg-blue-600 hover:bg-blue-700">
                 <Save className="mr-2 h-4 w-4" />Güncelle
               </Button>
             </div>
