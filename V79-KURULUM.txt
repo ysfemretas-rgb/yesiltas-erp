@@ -1,0 +1,3 @@
+v79 — sınırlı cihaz maliyeti paketi
+Önce yönetici yedeği alın (SQL şeması değişiyor). Supabase doğru projede supabase-v79.sql çalıştırın. Sonra app, components, lib, public klasörlerini mevcut v78 projesine kopyalayın; commit/push. Vercel Ready ve v79 doğrulayın.
+Yeni tablo yöneticiye okunabilir, masraf ekleme yalnız RPC ile. Yedek kapsamına alındı; geri yükleme yetkisi/akışı doğrulanmadı, yeni tabloya doğrudan INSERT verilmedi. Masraf kayıtları silinemez; bağlı stok kaydının fiziksel silinmesi engellenir. Gerçek satış kârına otomatik aktarım, kasa hareketi ve eski satışların yeniden hesaplanması bu pakette yok. IMEI araması mevcut envanter kayıtlarıyla sınırlı. Canlı SQL ve tam derleme yapılmadı.

@@ -1,5 +1,6 @@
 "use client"
 
+import { DeviceCosts } from "@/components/inventory/DeviceCosts"
 import { suggestedOrderQuantity } from "@/lib/orderSuggestion"
 import { appConfirm } from "@/lib/appDialogs"
 import { ExpertiseFields } from "@/components/ExpertiseFields"
@@ -981,6 +982,7 @@ export default function InventoryPage() {
       <div className="flex items-center justify-between flex-wrap gap-2">
         <h1 className="text-3xl font-bold tracking-tight text-white">📦 Envanter</h1>
         {isManager && <DeviceHistoryDialog />}
+        {isManager && <DeviceCosts items={inventory} />}
         <div className="flex gap-2 flex-wrap">
           <Button onClick={exportInventory} variant="outline" className="border-slate-600 text-slate-300">
             <Download className="mr-2 h-4 w-4" />Excel'e Aktar
