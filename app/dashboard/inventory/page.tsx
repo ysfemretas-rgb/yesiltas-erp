@@ -1473,12 +1473,13 @@ export default function InventoryPage() {
 
       <Card className="bg-slate-900 border-slate-700">
         <CardHeader>
-          <CardTitle className="text-white flex items-center justify-between">
+          <CardTitle className="text-white flex flex-wrap gap-2 items-center justify-between">
             <span className="flex items-center gap-2">
               <Package className="h-5 w-5" />
               Stok Listesi
             </span>
             <span className="text-sm text-slate-400">{filteredItems.length} kayıt</span>
+            <Button size="sm" variant="outline" disabled={viewTab !== "active" || !filteredItems.some(i => i.productCode)} onClick={() => printBarcodeLabels(filteredItems.filter(i => i.productCode).map(i => ({name:i.name,productCode:i.productCode,salePrice:i.salePrice})))}>Filtrelenen etiketler</Button>
           </CardTitle>
         </CardHeader>
         <CardContent>

@@ -1,0 +1,1 @@
+Yalnız v80 üzerine uygulayın. app, lib ve public klasörlerini mevcut projeye kopyalayın. SQL yok. Commit ve Push sonrası Vercel derlemesini kontrol edin. Hazır işlem seçenekleri mevcut not alanına metin ekler; stok veya maliyet işlemi yapmaz. Termal özet için yazıcı sürücüsünde 58/80 mm kağıt seçin. Fotoğraf ve işçilik maliyeti bu pakette yok. Tam proje derlemesi yapılmadı.

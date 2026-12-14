@@ -64,6 +64,7 @@ import {
 } from "lucide-react"
 import { repairMargin } from "@/lib/repairMargin"
 import { printRepairDelivery } from "@/lib/repairDelivery"
+import { printThermalRepair } from "@/lib/thermalRepair"
 import { printRepairReceipt } from "@/lib/repairReceipt"
 import { BarcodeScannerDialog } from "@/components/BarcodeScannerDialog"
 
@@ -1402,6 +1403,7 @@ function RepairsPageContent() {
               <div className="space-y-2">
                 <Label className="text-slate-300">Arıza Açıklaması <span className="text-red-400">*</span></Label>
                 <Textarea value={issue} onChange={(e) => setIssue(e.target.value)} className="bg-slate-800 border-slate-600 text-white min-h-[80px]" placeholder="Cihazda yasanan sorunu detayli aciklayin..." />
+<div className="flex flex-wrap gap-1"><span className="text-xs text-slate-400">Hazır arıza:</span>{["Ekran kırık", "Şarj olmuyor", "Batarya hızlı bitiyor", "Cihaz açılmıyor", "Ses sorunu", "Sıvı teması"].map(v => <button key={v} type="button" className="rounded border border-slate-600 px-2 py-1 text-xs text-slate-300" onClick={() => setIssue(prev => prev.split("\n").includes(v) ? prev : [prev.trim(), v].filter(Boolean).join("\n"))}>{v}</button>)}</div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1452,6 +1454,7 @@ function RepairsPageContent() {
               <div className="space-y-2">
                 <Label className="text-slate-300">Notlar</Label>
                 <Textarea value={notesInput} onChange={(e) => setNotesInput(e.target.value)} className="bg-slate-800 border-slate-600 text-white" placeholder="Ekstra notlar..." />
+<div className="flex flex-wrap gap-1"><span className="text-xs text-slate-400">Hazır işlem notu:</span>{["Ekran değişimi", "Batarya değişimi", "Şarj soketi değişimi", "Temizlik", "Yazılım işlemi"].map(v => <button key={v} type="button" className="rounded border border-slate-600 px-2 py-1 text-xs text-slate-300" onClick={() => setNotesInput(prev => prev.split("\n").includes(v) ? prev : [prev.trim(), v].filter(Boolean).join("\n"))}>{v}</button>)}</div>
               </div>
             <div className="space-y-2">
               <Label className="text-slate-300">Tahmini Teslim Tarihi (opsiyonel)</Label>
@@ -1710,6 +1713,7 @@ function RepairsPageContent() {
                     >
                       <Printer className="w-3 h-3 mr-1" />Kabul belgesi
                     </Button>
+                    {([58,80] as const).map(width => <Button key={width} size="sm" variant="outline" onClick={() => printThermalRepair(repair,width)}>{width} mm servis özeti</Button>)}
                     {repair.status === "completed" && <Button size="sm" variant="outline" className="border-slate-600 text-slate-300" onClick={() => printRepairDelivery(repair)}>Teslim belgesi</Button>}
                     {repair.status !== "completed" && (
                       <Button
@@ -1841,6 +1845,7 @@ function RepairsPageContent() {
             <div className="space-y-2">
               <Label className="text-slate-300">Arıza Açıklaması <span className="text-red-400">*</span></Label>
               <Textarea value={issue} onChange={(e) => setIssue(e.target.value)} className="bg-slate-800 border-slate-600 text-white" />
+<div className="flex flex-wrap gap-1"><span className="text-xs text-slate-400">Hazır arıza:</span>{["Ekran kırık", "Şarj olmuyor", "Batarya hızlı bitiyor", "Cihaz açılmıyor", "Ses sorunu", "Sıvı teması"].map(v => <button key={v} type="button" className="rounded border border-slate-600 px-2 py-1 text-xs text-slate-300" onClick={() => setIssue(prev => prev.split("\n").includes(v) ? prev : [prev.trim(), v].filter(Boolean).join("\n"))}>{v}</button>)}</div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
@@ -2047,6 +2052,7 @@ function RepairsPageContent() {
             <div className="space-y-2">
               <Label className="text-slate-300">Notlar</Label>
               <Textarea value={notesInput} onChange={(e) => setNotesInput(e.target.value)} className="bg-slate-800 border-slate-600 text-white" />
+<div className="flex flex-wrap gap-1"><span className="text-xs text-slate-400">Hazır işlem notu:</span>{["Ekran değişimi", "Batarya değişimi", "Şarj soketi değişimi", "Temizlik", "Yazılım işlemi"].map(v => <button key={v} type="button" className="rounded border border-slate-600 px-2 py-1 text-xs text-slate-300" onClick={() => setNotesInput(prev => prev.split("\n").includes(v) ? prev : [prev.trim(), v].filter(Boolean).join("\n"))}>{v}</button>)}</div>
             </div>
             <Button disabled={partsBusy} onClick={handleUpdateRepair} className="w-full bg-blue-600 hover:bg-blue-700">
               <CheckCircle className="h-4 w-4 mr-2" />Güncelle
