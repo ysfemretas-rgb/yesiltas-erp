@@ -1,0 +1,1 @@
+v81 üzerine yalnız ZIP içindeki app, lib ve public klasörlerini kopyala. SQL yok. Commit/Push ve Vercel yayını sonrası V82-TEST-PROMPT.txt kullan. Bu sınırlı paket boşluk hatası ve günlük servis özeti içerir; tam işletme özeti veya diğer bekleyen finans/güvenlik özelliklerini içermez. Tam proje derlemesi yapılmadı.

@@ -1,5 +1,6 @@
 "use client"
 
+import { appendPresetPreservingText, dailyRepairSummary } from "@/lib/repairSummary"
 import { appConfirm } from "@/lib/appDialogs"
 import { PartOrderDialog } from "@/components/repairs/PartOrderDialog"
 import { findWarrantyReturn } from "@/lib/repairWarranty"
@@ -1403,7 +1404,7 @@ function RepairsPageContent() {
               <div className="space-y-2">
                 <Label className="text-slate-300">Arıza Açıklaması <span className="text-red-400">*</span></Label>
                 <Textarea value={issue} onChange={(e) => setIssue(e.target.value)} className="bg-slate-800 border-slate-600 text-white min-h-[80px]" placeholder="Cihazda yasanan sorunu detayli aciklayin..." />
-<div className="flex flex-wrap gap-1"><span className="text-xs text-slate-400">Hazır arıza:</span>{["Ekran kırık", "Şarj olmuyor", "Batarya hızlı bitiyor", "Cihaz açılmıyor", "Ses sorunu", "Sıvı teması"].map(v => <button key={v} type="button" className="rounded border border-slate-600 px-2 py-1 text-xs text-slate-300" onClick={() => setIssue(prev => prev.split("\n").includes(v) ? prev : [prev.trim(), v].filter(Boolean).join("\n"))}>{v}</button>)}</div>
+<div className="flex flex-wrap gap-1"><span className="text-xs text-slate-400">Hazır arıza:</span>{["Ekran kırık", "Şarj olmuyor", "Batarya hızlı bitiyor", "Cihaz açılmıyor", "Ses sorunu", "Sıvı teması"].map(v => <button key={v} type="button" className="rounded border border-slate-600 px-2 py-1 text-xs text-slate-300" onClick={() => setIssue(prev => appendPresetPreservingText(prev, v))}>{v}</button>)}</div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1454,7 +1455,7 @@ function RepairsPageContent() {
               <div className="space-y-2">
                 <Label className="text-slate-300">Notlar</Label>
                 <Textarea value={notesInput} onChange={(e) => setNotesInput(e.target.value)} className="bg-slate-800 border-slate-600 text-white" placeholder="Ekstra notlar..." />
-<div className="flex flex-wrap gap-1"><span className="text-xs text-slate-400">Hazır işlem notu:</span>{["Ekran değişimi", "Batarya değişimi", "Şarj soketi değişimi", "Temizlik", "Yazılım işlemi"].map(v => <button key={v} type="button" className="rounded border border-slate-600 px-2 py-1 text-xs text-slate-300" onClick={() => setNotesInput(prev => prev.split("\n").includes(v) ? prev : [prev.trim(), v].filter(Boolean).join("\n"))}>{v}</button>)}</div>
+<div className="flex flex-wrap gap-1"><span className="text-xs text-slate-400">Hazır işlem notu:</span>{["Ekran değişimi", "Batarya değişimi", "Şarj soketi değişimi", "Temizlik", "Yazılım işlemi"].map(v => <button key={v} type="button" className="rounded border border-slate-600 px-2 py-1 text-xs text-slate-300" onClick={() => setNotesInput(prev => appendPresetPreservingText(prev, v))}>{v}</button>)}</div>
               </div>
             <div className="space-y-2">
               <Label className="text-slate-300">Tahmini Teslim Tarihi (opsiyonel)</Label>
@@ -1470,6 +1471,11 @@ function RepairsPageContent() {
         </div>
       </div>
 
+      {(() => {
+        const today = localDateStr()
+        const summary = dailyRepairSummary(repairs, today)
+        return <Card className="bg-slate-900 border-slate-700"><CardHeader className="pb-2"><CardTitle className="text-sm text-slate-300">Bugün açılan servisler · {today}</CardTitle></CardHeader><CardContent className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-sm text-slate-300"><span>Kayıt: {summary.count}</span><span>Güncel servis ücreti: {formatCurrency(summary.cost)}</span><span>Güncel kalan: {formatCurrency(summary.remaining)}</span><span className="text-xs text-slate-400 sm:col-span-3">Bugün açılan kayıtların mevcut durumudur; günlük kasa tahsilatı değildir.</span></CardContent></Card>
+      })()}
       <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
         <Card onClick={() => setStatDialog("all")} className="bg-slate-900 border-slate-700 cursor-pointer hover:border-slate-500 transition-colors">
           <CardHeader className="pb-2">
@@ -1845,7 +1851,7 @@ function RepairsPageContent() {
             <div className="space-y-2">
               <Label className="text-slate-300">Arıza Açıklaması <span className="text-red-400">*</span></Label>
               <Textarea value={issue} onChange={(e) => setIssue(e.target.value)} className="bg-slate-800 border-slate-600 text-white" />
-<div className="flex flex-wrap gap-1"><span className="text-xs text-slate-400">Hazır arıza:</span>{["Ekran kırık", "Şarj olmuyor", "Batarya hızlı bitiyor", "Cihaz açılmıyor", "Ses sorunu", "Sıvı teması"].map(v => <button key={v} type="button" className="rounded border border-slate-600 px-2 py-1 text-xs text-slate-300" onClick={() => setIssue(prev => prev.split("\n").includes(v) ? prev : [prev.trim(), v].filter(Boolean).join("\n"))}>{v}</button>)}</div>
+<div className="flex flex-wrap gap-1"><span className="text-xs text-slate-400">Hazır arıza:</span>{["Ekran kırık", "Şarj olmuyor", "Batarya hızlı bitiyor", "Cihaz açılmıyor", "Ses sorunu", "Sıvı teması"].map(v => <button key={v} type="button" className="rounded border border-slate-600 px-2 py-1 text-xs text-slate-300" onClick={() => setIssue(prev => appendPresetPreservingText(prev, v))}>{v}</button>)}</div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
@@ -2052,7 +2058,7 @@ function RepairsPageContent() {
             <div className="space-y-2">
               <Label className="text-slate-300">Notlar</Label>
               <Textarea value={notesInput} onChange={(e) => setNotesInput(e.target.value)} className="bg-slate-800 border-slate-600 text-white" />
-<div className="flex flex-wrap gap-1"><span className="text-xs text-slate-400">Hazır işlem notu:</span>{["Ekran değişimi", "Batarya değişimi", "Şarj soketi değişimi", "Temizlik", "Yazılım işlemi"].map(v => <button key={v} type="button" className="rounded border border-slate-600 px-2 py-1 text-xs text-slate-300" onClick={() => setNotesInput(prev => prev.split("\n").includes(v) ? prev : [prev.trim(), v].filter(Boolean).join("\n"))}>{v}</button>)}</div>
+<div className="flex flex-wrap gap-1"><span className="text-xs text-slate-400">Hazır işlem notu:</span>{["Ekran değişimi", "Batarya değişimi", "Şarj soketi değişimi", "Temizlik", "Yazılım işlemi"].map(v => <button key={v} type="button" className="rounded border border-slate-600 px-2 py-1 text-xs text-slate-300" onClick={() => setNotesInput(prev => appendPresetPreservingText(prev, v))}>{v}</button>)}</div>
             </div>
             <Button disabled={partsBusy} onClick={handleUpdateRepair} className="w-full bg-blue-600 hover:bg-blue-700">
               <CheckCircle className="h-4 w-4 mr-2" />Güncelle
