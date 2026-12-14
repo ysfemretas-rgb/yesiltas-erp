@@ -15,7 +15,7 @@ export function ExpertiseFields({ value, onChange }: { value: Expertise; onChang
       <div className="grid grid-cols-2 gap-2">
         <label className="space-y-1">
           <span className="text-xs text-slate-400">Pil sağlığı (%)</span>
-          <Input type="number" inputMode="numeric" min={0} data-allow-empty value={value.battery} onChange={(e) => set({ battery: e.target.value })} placeholder="Örn: 87" className="bg-slate-900 border-slate-600 text-white h-9" />
+          <Input type="number" inputMode="numeric" min={0} max={100} data-allow-empty value={value.battery} onChange={(e) => set({ battery: e.target.value })} placeholder="Örn: 87" className="bg-slate-900 border-slate-600 text-white h-9" />
         </label>
         <div className="space-y-1">
           <span className="text-xs text-slate-400">Face ID / Touch ID</span>
@@ -53,6 +53,9 @@ export function ExpertiseFields({ value, onChange }: { value: Expertise; onChang
         </div>
       </div>
       <Input value={value.cosmetic} onChange={(e) => set({ cosmetic: e.target.value })} placeholder="Kozmetik durum (örn: kasada hafif çizik, ekran temiz)" className="bg-slate-900 border-slate-600 text-white h-9" />
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        {([ ["capacity","Kapasite (GB)"],["color","Renk"],["imei2","IMEI 2"],["accessories","Kutu / aksesuar"],["defects","Tespit edilen kusurlar"] ] as const).map(([key,label]) => <label key={key} className="space-y-1"><span className="text-xs text-slate-400">{label}</span><Input value={value[key] || ""} onChange={e => set({[key]:e.target.value})} maxLength={150} className="bg-slate-900 border-slate-600 text-white h-9" /></label>)}
+      </div>
       {warnings.length > 0 && (
         <ul className="space-y-1">
           {warnings.map((w, i) => (

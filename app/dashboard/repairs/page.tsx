@@ -62,6 +62,7 @@ import {
   QrCode,
   Printer
 } from "lucide-react"
+import { printRepairDelivery } from "@/lib/repairDelivery"
 import { printRepairReceipt } from "@/lib/repairReceipt"
 import { BarcodeScannerDialog } from "@/components/BarcodeScannerDialog"
 
@@ -144,7 +145,7 @@ function RepairsPageContent() {
   const [staffList, setStaffList] = useState<StaffMember[]>([])
   const [stockItems, setStockItems] = useState<InventoryItem[]>([])
   const [showAllParts, setShowAllParts] = useState(false) // varsayılan: sadece yedek parça kategorisi; gerekirse tüm ürünler
-  const partItems = useMemo(() => stockItems.filter((i) => i.quantity > 0 && (showAllParts || isSparePart(i)) && `${i.name} ${i.productCode || ""} ${i.supplierBarcode || ""}`.toLowerCase().includes(partSearch.trim().toLowerCase())), [stockItems, showAllParts, partSearch])
+  const partItems = useMemo(() => stockItems.filter((i) => i.quantity > 0 && (showAllParts || isSparePart(i)) && `${i.name} ${i.productCode || ""} ${i.supplierBarcode || ""} ${i.manufacturerCode || ""} ${i.compatibleModels || ""}`.toLowerCase().includes(partSearch.trim().toLowerCase())), [stockItems, showAllParts, partSearch])
   const [partProductId, setPartProductId] = useState("")
   const [partQty, setPartQty] = useState("1")
   const [listPage, setListPage] = useState(1)
@@ -1289,7 +1290,7 @@ function RepairsPageContent() {
                         </span>
                       </div>
                     ))}
-                    <Input value={partSearch} onChange={e => setPartSearch(e.target.value)} placeholder="Parça adı / kodu / barkod" className="bg-slate-800 border-slate-600 text-white" />
+                    <Input value={partSearch} onChange={e => setPartSearch(e.target.value)} placeholder="Parça / kod / barkod / uyumlu model" className="bg-slate-800 border-slate-600 text-white" />
                     <div className="flex gap-2">
                       <Select value={formPartId} onValueChange={setFormPartId}>
                         <SelectTrigger className="bg-slate-800 border-slate-600 text-white flex-1 min-w-0">
@@ -1708,6 +1709,7 @@ function RepairsPageContent() {
                     >
                       <Printer className="w-3 h-3 mr-1" />Fiş
                     </Button>
+                    {repair.status === "completed" && <Button size="sm" variant="outline" className="border-slate-600 text-slate-300" onClick={() => printRepairDelivery(repair)}>Teslim belgesi</Button>}
                     {repair.status !== "completed" && (
                       <Button
                         size="sm"
@@ -2004,7 +2006,7 @@ function RepairsPageContent() {
                   </span>
                 </div>
               ))}
-              <Input value={partSearch} onChange={e => setPartSearch(e.target.value)} placeholder="Parça adı / kodu / barkod" className="bg-slate-800 border-slate-600 text-white" />
+              <Input value={partSearch} onChange={e => setPartSearch(e.target.value)} placeholder="Parça / kod / barkod / uyumlu model" className="bg-slate-800 border-slate-600 text-white" />
               <div className="flex gap-2">
                 <Select value={partProductId} onValueChange={setPartProductId}>
                   <SelectTrigger className="bg-slate-800 border-slate-600 text-white flex-1 min-w-0">

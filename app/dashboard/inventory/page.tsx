@@ -50,7 +50,8 @@ import { Pagination } from "@/components/Pagination"
 import { StockMovement, fetchStockMovements, logStockMovement } from "@/lib/stockMovements"
 import { printBarcodeLabels } from "@/lib/barcodeLabel"
 import { SearchPicker } from "@/components/SearchPicker"
-import ShowcaseManager from "@/components/inventory/ShowcaseManager"
+import { DeviceHistoryDialog } from "@/components/inventory/DeviceHistoryDialog"
+import { PartDetailsFields } from "@/components/inventory/PartDetailsFields"
 import { PRODUCT_TYPE_GROUPS, PHONE_CATALOG, PHONE_BRANDS, findProductType, extraCategories, buildProductName } from "@/lib/productCatalog"
 
 const INVENTORY_IMPORT_FIELDS: ImportField[] = [
@@ -358,6 +359,7 @@ export default function InventoryPage() {
     const matchesSearch = item.name.toLowerCase().includes(search) ||
       (item.productCode || "").toLowerCase().includes(search) ||
       (item.supplierBarcode || "").toLowerCase().includes(search) ||
+      (item.manufacturerCode || "").toLowerCase().includes(search) || (item.compatibleModels || "").toLowerCase().includes(search) ||
       item.supplier.toLowerCase().includes(search)
     const matchesCategory = filterCategory === "all" || item.category === filterCategory
     const matchesTab = viewTab === "removed" ? removedIds.has(item.id) : !removedIds.has(item.id)
@@ -537,6 +539,7 @@ export default function InventoryPage() {
       "Satış Fiyatı (TL)": i.salePrice,
       "Tedarikçi": i.supplier,
       "Parça Kodu / Barkod": i.supplierBarcode || "",
+      "Üretici Parça Kodu": i.manufacturerCode || "", "Uyumlu Modeller": i.compatibleModels || "", "Parça Kalitesi": i.partQuality || "",
       "Konum": i.location,
     })))
   }
@@ -729,6 +732,7 @@ export default function InventoryPage() {
         location: newItem.location || "",
         imageUrl: newItem.imageUrl || "",
         supplierBarcode: newItem.supplierBarcode || "",
+        manufacturerCode: newItem.manufacturerCode || "", compatibleModels: newItem.compatibleModels || "", partQuality: newItem.partQuality || "",
         imei: newItem.imei || "",
         paymentStatus: newItem.paymentStatus || "unpaid",
         paidAmount: newItem.paymentStatus === "partial" ? (Number(newItem.paidAmount) || 0) : 0,
@@ -964,9 +968,10 @@ export default function InventoryPage() {
     <div className="space-y-6">
       {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
       {textPromptNode}
-      <ShowcaseManager items={inventory} />
+      
       <div className="flex items-center justify-between flex-wrap gap-2">
         <h1 className="text-3xl font-bold tracking-tight text-white">📦 Envanter</h1>
+        {isManager && <DeviceHistoryDialog />}
         <div className="flex gap-2 flex-wrap">
           <Button onClick={exportInventory} variant="outline" className="border-slate-600 text-slate-300">
             <Download className="mr-2 h-4 w-4" />Excel'e Aktar
@@ -1146,7 +1151,8 @@ export default function InventoryPage() {
                     <Barcode className="h-4 w-4" />
                   </Button>
                 </div>
-                <p className="text-xs text-slate-500">Üretici parça kodu veya kutu barkodu. Arama ve barkod okuyucuyla bulunabilir.</p>
+                <p className="text-xs text-slate-500">Mevcut parça kodu veya kutu barkodu.</p>
+                <PartDetailsFields item={newItem} onChange={patch => setNewItem(prev => ({...prev,...patch}))} />
                 <div className="pt-2">
                   <ImageUploadField
                     value={newItem.imageUrl}
@@ -1298,7 +1304,7 @@ export default function InventoryPage() {
       <BarcodeScannerDialog
         open={isNewSupplierBarcodeScannerOpen}
         onOpenChange={setIsNewSupplierBarcodeScannerOpen}
-        title="Parça Kodu / Barkodnu Okut"
+        title="Parça Kodu / Barkodunu Okut"
         onScan={(code) => {
           setNewItem({ ...newItem, supplierBarcode: code })
           showToast(`Satıcı barkodu alındı: ${code}`, "success")
@@ -1308,7 +1314,7 @@ export default function InventoryPage() {
       <BarcodeScannerDialog
         open={isSupplierBarcodeScannerOpen}
         onOpenChange={setIsSupplierBarcodeScannerOpen}
-        title="Parça Kodu / Barkodnu Okut"
+        title="Parça Kodu / Barkodunu Okut"
         onScan={(code) => {
           if (editingItem) setEditingItem({ ...editingItem, supplierBarcode: code })
           showToast(`Satıcı barkodu alındı: ${code}`, "success")
@@ -2077,7 +2083,8 @@ export default function InventoryPage() {
                     <Barcode className="h-4 w-4" />
                   </Button>
                 </div>
-                <p className="text-xs text-slate-500">Üretici parça kodu veya kutu barkodu. Arama ve barkod okuyucuyla bulunabilir.</p>
+                <p className="text-xs text-slate-500">Mevcut parça kodu veya kutu barkodu.</p>
+                <PartDetailsFields item={editingItem} onChange={patch => setEditingItem(prev => prev ? {...prev,...patch} : prev)} />
                 <div className="pt-2">
                   <ImageUploadField
                     value={editingItem.imageUrl}

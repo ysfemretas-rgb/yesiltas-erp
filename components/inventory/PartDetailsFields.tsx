@@ -1,0 +1,6 @@
+"use client"
+import type { InventoryItem } from "@/lib/inventory"
+import { Input } from "@/components/ui/input"
+export function PartDetailsFields({item,onChange}:{item:Partial<InventoryItem>;onChange:(patch:Partial<InventoryItem>)=>void}) {
+ return <div className="space-y-2"><label className="block text-xs text-slate-300">Üretici parça kodu<Input maxLength={120} value={item.manufacturerCode||""} onChange={e=>onChange({manufacturerCode:e.target.value})} className="bg-slate-800 border-slate-600 text-white" /></label><label className="block text-xs text-slate-300">Uyumlu modeller (doğrulanmış, virgülle ayırın)<Input maxLength={500} value={item.compatibleModels||""} onChange={e=>onChange({compatibleModels:e.target.value})} className="bg-slate-800 border-slate-600 text-white" /></label><label className="block text-xs text-slate-300">Parça kalitesi<select value={item.partQuality||""} onChange={e=>onChange({partQuality:e.target.value})} className="block w-full rounded border border-slate-600 bg-slate-800 p-2 text-white">{["","Orijinal","Servis paketi","Çıkma orijinal","Yenilenmiş","Soft OLED","Hard OLED","LCD","Yan sanayi","Diğer"].map(v=><option key={v} value={v}>{v||"Belirtilmedi"}</option>)}</select></label><p className="text-xs text-slate-400">Uyumluluk bilgisi kullanıcı beyanıdır; otomatik teknik doğrulama yapılmaz.</p></div>
+}

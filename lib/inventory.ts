@@ -8,6 +8,9 @@ export interface InventoryItem {
   id: string
   name: string
   productCode: string
+  manufacturerCode?: string
+  compatibleModels?: string
+  partQuality?: string
   supplierBarcode?: string
   imageUrl?: string
   sku: string
@@ -36,6 +39,7 @@ function fromRow(row: any): InventoryItem {
     name: row.name ?? "",
     productCode: row.product_code ?? "",
     supplierBarcode: row.supplier_barcode ?? "",
+    manufacturerCode: row.manufacturer_code ?? "", compatibleModels: row.compatible_models ?? "", partQuality: row.part_quality ?? "",
     imageUrl: row.image_url ?? "",
     sku: row.sku ?? "",
     category: row.category ?? "",
@@ -58,6 +62,9 @@ function toRow(i: Partial<InventoryItem>) {
   const row: Record<string, unknown> = {}
   if (i.name !== undefined) row.name = i.name
   if (i.sku !== undefined) row.sku = i.sku
+  if (i.manufacturerCode !== undefined) row.manufacturer_code = i.manufacturerCode.trim() || null
+  if (i.compatibleModels !== undefined) row.compatible_models = i.compatibleModels.trim() || null
+  if (i.partQuality !== undefined) row.part_quality = i.partQuality.trim() || null
   if (i.supplierBarcode !== undefined) row.supplier_barcode = i.supplierBarcode || null
   if (i.imageUrl !== undefined) row.image_url = i.imageUrl || null
   if (i.category !== undefined) row.category = i.category
