@@ -15,6 +15,7 @@ const RESTORE_TABLES: { table: string; order: string; idColumn?: string; conflic
   { table: 'suppliers', order: 'created_at' },
   { table: 'inventory', order: 'created_at' },
   { table: 'device_cost_entries', order: 'created_at', appendOnly: true },
+  { table: 'stock_reservations', order: 'created_at', appendOnly: true },
   { table: 'staff', order: 'created_at' },
   { table: 'sales', order: 'created_at' },
   { table: 'devices', order: 'received_date' },

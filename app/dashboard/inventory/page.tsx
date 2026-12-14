@@ -1,5 +1,6 @@
 "use client"
 
+import { StockReservations } from "@/components/inventory/StockReservations"
 import { DeviceCosts } from "@/components/inventory/DeviceCosts"
 import { suggestedOrderQuantity } from "@/lib/orderSuggestion"
 import { appConfirm } from "@/lib/appDialogs"
@@ -983,6 +984,7 @@ export default function InventoryPage() {
         <h1 className="text-3xl font-bold tracking-tight text-white">📦 Envanter</h1>
         {isManager && <DeviceHistoryDialog />}
         {isManager && <DeviceCosts items={inventory} />}
+        {isManager && <StockReservations items={inventory} />}
         <div className="flex gap-2 flex-wrap">
           <Button onClick={exportInventory} variant="outline" className="border-slate-600 text-slate-300">
             <Download className="mr-2 h-4 w-4" />Excel'e Aktar
