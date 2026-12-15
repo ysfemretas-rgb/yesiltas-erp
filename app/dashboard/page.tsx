@@ -5,6 +5,8 @@ import { useState, useEffect, useMemo } from "react"
 import { fetchRepairs } from "@/lib/repairs"
 import { fetchSales } from "@/lib/sales"
 import { fetchCustomers } from "@/lib/customers"
+import { fetchTransactions, type Transaction } from "@/lib/finance"
+import { fetchSelectableInventory, type InventoryItem } from "@/lib/inventory"
 import { fetchAppointments } from "@/lib/appointments"
 import Link from "next/link"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -60,6 +62,8 @@ export default function DashboardPage() {
   const [repairs, setRepairs] = useState<Repair[]>([])
   const [sales, setSales] = useState<Sale[]>([])
   const [customers, setCustomers] = useState<Customer[]>([])
+  const [dailyFinance, setDailyFinance] = useState<Transaction[] | null>(null)
+  const [stock, setStock] = useState<InventoryItem[] | null>(null)
   const [appointments, setAppointments] = useState<Appointment[]>([])
 
   useEffect(() => {
@@ -90,6 +94,8 @@ export default function DashboardPage() {
       setCustomers(c as any)
       setAppointments(ap as any)
     })
+    fetchTransactions().then(rows => { if (!cancelled) setDailyFinance(rows) }).catch(() => {})
+    fetchSelectableInventory().then(rows => { if (!cancelled) setStock(rows) }).catch(() => {})
     return () => { cancelled = true }
   }, [])
 
@@ -130,7 +136,7 @@ export default function DashboardPage() {
       activities.push({
         type: "repair",
         title: `Tamir: ${r.customerName}`,
-        desc: `${r.brand} ${r.device} - ${r.status === "completed" ? "Tamamlandi" : r.status === "waiting" ? "Bekliyor" : "Devam Ediyor"}`,
+        desc: `${r.brand} ${r.device} - ${r.status === "completed" ? "Tamamlandı" : r.status === "waiting" ? "Bekliyor" : "Devam Ediyor"}`,
         date: r.createdAt,
         link: "/dashboard/repairs"
       })
@@ -139,7 +145,7 @@ export default function DashboardPage() {
     sales.filter(s => s.status !== "cancelled").slice(0, 5).forEach(s => {
       activities.push({
         type: "sale",
-        title: `Satis: ${s.customerName}`,
+        title: `Satış: ${s.customerName}`,
         desc: `Toplam: ₺${s.totalAmount}`,
         date: s.date,
         link: "/dashboard/sales"
@@ -179,7 +185,7 @@ export default function DashboardPage() {
         </Link>
         <Link href="/dashboard/customers">
           <Button className="w-full bg-blue-600 hover:bg-blue-700 text-xs lg:text-sm h-auto py-2 lg:py-3">
-            <Users className="h-3 w-3 lg:h-4 lg:w-4 mr-1 lg:mr-2" />Yeni Musteri
+            <Users className="h-3 w-3 lg:h-4 lg:w-4 mr-1 lg:mr-2" />Yeni Müşteri
           </Button>
         </Link>
         <Link href="/dashboard/appointments">
@@ -307,19 +313,29 @@ export default function DashboardPage() {
         </Link>
       </div>
 
+      <Card className="bg-slate-900 border-slate-700">
+        <CardHeader><CardTitle className="text-white text-base">Bugünkü işletme özeti</CardTitle></CardHeader>
+        <CardContent className="space-y-2 text-sm text-slate-300">
+          <p>Bugün açılan servis: {repairs.filter(r => r.createdAt.slice(0, 10) === localDateStr()).length}</p>
+          <p>Bugünkü tamamlanan satış: {sales.filter(s => s.date.slice(0, 10) === localDateStr() && s.status === "completed").length}</p>
+          {dailyFinance === null ? <p>Kasa verisi henüz alınamadı.</p> : <>
+            <p>Kayıtlı kasa girişleri: {formatCurrency(dailyFinance.filter(t => t.date === localDateStr() && t.type === "income").reduce((sum,t) => sum+t.amount,0))}</p>
+            <p>Kayıtlı kasa çıkışları: {formatCurrency(dailyFinance.filter(t => t.date === localDateStr() && t.type === "expense").reduce((sum,t) => sum+t.amount,0))}</p>
+            <p className="text-xs text-slate-500">Kasa hareketleri net kâr değildir; iç transferler dahil olabilir.</p>
+          </>}
+          <Link href="/dashboard/inventory" className="block text-emerald-400">{stock === null ? "Stok uyarıları henüz alınamadı" : `Minimum stok seviyesinde veya altında: ${stock.filter(i => i.minQuantity > 0 && i.quantity <= i.minQuantity).length} ürün`}</Link>
+        </CardContent>
+      </Card>
       {/* Recent Activities */}
       <Card className="bg-slate-900 border-slate-700">
         <CardHeader>
           <CardTitle className="text-white text-base lg:text-lg flex items-center justify-between">
-            <span>Son İşlemler</span>
-            <Link href="/dashboard/repairs">
-              <span className="text-xs text-blue-400 hover:text-blue-300">Tümünü Gör →</span>
-            </Link>
+            <span>Son Satış ve Servis İşlemleri</span>
           </CardTitle>
         </CardHeader>
         <CardContent>
           {recentActivities.length === 0 ? (
-            <p className="text-slate-500 text-center py-4">Heniz islem bulunmuyor.</p>
+            <p className="text-slate-500 text-center py-4">Henüz işlem bulunmuyor.</p>
           ) : (
             <div className="space-y-2">
               {recentActivities.map((activity, idx) => (
@@ -327,7 +343,7 @@ export default function DashboardPage() {
                   <div className="flex items-center justify-between p-2 lg:p-3 rounded-lg bg-slate-800/50 hover:bg-slate-800 transition-colors cursor-pointer">
                     <div className="flex items-center gap-2 lg:gap-3 min-w-0">
                       <Badge variant={activity.type === "repair" ? "default" : "secondary"} className="text-xs shrink-0">
-                        {activity.type === "repair" ? "Tamir" : "Satis"}
+                        {activity.type === "repair" ? "Tamir" : "Satış"}
                       </Badge>
                       <div className="min-w-0">
                         <p className="text-white text-sm font-medium truncate">{activity.title}</p>

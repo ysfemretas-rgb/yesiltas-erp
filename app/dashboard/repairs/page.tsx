@@ -1403,13 +1403,13 @@ function RepairsPageContent() {
 
               <div className="space-y-2">
                 <Label className="text-slate-300">Arıza Açıklaması <span className="text-red-400">*</span></Label>
-                <Textarea value={issue} onChange={(e) => setIssue(e.target.value)} className="bg-slate-800 border-slate-600 text-white min-h-[80px]" placeholder="Cihazda yasanan sorunu detayli aciklayin..." />
+                <Textarea value={issue} onChange={(e) => setIssue(e.target.value)} className="bg-slate-800 border-slate-600 text-white min-h-[80px]" placeholder="Cihazda yaşanan sorunu detaylı açıklayın..." />
 <div className="flex flex-wrap gap-1"><span className="text-xs text-slate-400">Hazır arıza:</span>{["Ekran kırık", "Şarj olmuyor", "Batarya hızlı bitiyor", "Cihaz açılmıyor", "Ses sorunu", "Sıvı teması"].map(v => <button key={v} type="button" className="rounded border border-slate-600 px-2 py-1 text-xs text-slate-300" onClick={() => setIssue(prev => appendPresetPreservingText(prev, v))}>{v}</button>)}</div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label className="text-slate-300">Ödeme Sekli</Label>
+                  <Label className="text-slate-300">Ödeme Şekli</Label>
                   <Select value={paymentType} onValueChange={setPaymentType}>
                     <SelectTrigger className="bg-slate-800 border-slate-600 text-white">
                       <SelectValue placeholder="Seçin" />
@@ -1855,7 +1855,7 @@ function RepairsPageContent() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label className="text-slate-300">Ödeme Sekli</Label>
+                <Label className="text-slate-300">Ödeme Şekli</Label>
                 <Select value={paymentType} onValueChange={setPaymentType}>
                   <SelectTrigger className="bg-slate-800 border-slate-600 text-white">
                     <SelectValue />

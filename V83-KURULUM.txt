@@ -1,0 +1,1 @@
+Sınırlı v83 düzeltmesi. v82 üzerine app, lib, public klasörlerini kopyala. SQL yok. GitHub Desktop commit/push, Vercel derlemesini kontrol et. Fotoğraf, işçilik, yeni fiyat önerisi ve arka plan stok bildirimi dahil değildir. Sunucu iskonto kuralı değiştirilmedi. Günlük özet kayıtlı hareketleri gösterir.

@@ -1551,7 +1551,7 @@ Bu işlem geri alınamaz!`))) return
                   )}
                   <Button
                     onClick={handleCompleteSale}
-                    disabled={savingSale || !selectedCustomer || cart.length === 0 || Number(saleDiscount) > maxCartDiscount}
+                    disabled={savingSale || !selectedCustomer || cart.length === 0 || cartTotalDiscount > maxCartDiscount + 0.005}
                     className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50"
                   >
                     {savingSale ? "⏳ Kaydediliyor..." : <>✅ {paymentMethod === "unpaid" ? "Satışı Kaydet (Ödenmedi)" : "Satışı Tamamla"}</>}
@@ -1838,7 +1838,7 @@ Bu işlem geri alınamaz!`))) return
               {editRemaining > 0 && editPaymentMethod !== "partial" && (
                 <div className="text-sm text-amber-400">⏳ Kalan Borç: {formatCurrency(editRemaining)}</div>
               )}
-              <Button onClick={handleUpdateSale} className="w-full bg-blue-600 hover:bg-blue-700">
+              <Button onClick={handleUpdateSale} disabled={Number(editSaleDiscount) > maxEditCartDiscount} className="w-full bg-blue-600 hover:bg-blue-700">
                 💾 Satışı Güncelle
               </Button>
             </div>

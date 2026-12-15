@@ -59,6 +59,7 @@ interface SaleRecord {
   profit: number
   cost: number
   extraCost: number
+  missingCost: boolean
   gift: boolean
   date: string
 }
@@ -200,6 +201,7 @@ export default function ReportsPage() {
               totalPrice: gift ? 0 : s.totalAmount,
               profit: gift ? -cost : Math.round((s.totalAmount - cost - (s.extraCost || 0)) * 100) / 100,
               cost,
+              missingCost: s.items.length === 0 || s.items.some(i => i.purchasePrice == null || !Number.isFinite(i.purchasePrice) || i.purchasePrice < 0),
               extraCost: gift ? 0 : (s.extraCost || 0),
               gift,
               date: s.date,
@@ -441,7 +443,7 @@ export default function ReportsPage() {
         ["Özet"],
         ["Toplam Gelir", data.ozet.toplamGelir],
         ["Toplam Gider", data.ozet.toplamGider],
-        ["Net Kâr", data.ozet.netKar],
+        ["Net kasa hareketi", data.ozet.netKar],
         ["Toplam Tamir", data.ozet.toplamTamir],
         ["Toplam Satış", data.ozet.toplamSatis],
         [],
@@ -507,7 +509,7 @@ export default function ReportsPage() {
             ${rows("Özet", [
               ["Toplam Gelir", formatCurrency(data.ozet.toplamGelir)],
               ["Toplam Gider", formatCurrency(data.ozet.toplamGider)],
-              ["Net Kâr", formatCurrency(data.ozet.netKar)],
+              ["Net kasa hareketi", formatCurrency(data.ozet.netKar)],
               ["Toplam Tamir", String(data.ozet.toplamTamir)],
               ["Toplam Satış", String(data.ozet.toplamSatis)],
             ])}
@@ -706,7 +708,7 @@ export default function ReportsPage() {
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-slate-400">Net Kâr</p>
+                  <p className="text-sm text-slate-400">Net kasa hareketi</p>
                   <p className={`text-2xl font-bold mt-1 ${netProfit >= 0 ? "text-emerald-400" : "text-red-400"}`}>
                     ₺{netProfit.toLocaleString("tr-TR")}
                   </p>
@@ -746,7 +748,7 @@ export default function ReportsPage() {
   })
   defs.income = { title: "Gelir Kayıtları (seçili dönem)", summary: `Toplam: ${money(totalIncome)}`, rows: filteredFinance.filter(f => f.type === "income").map(finRow) }
   defs.expense = { title: "Gider Kayıtları (seçili dönem)", summary: `Toplam: ${money(totalExpense)}`, rows: filteredFinance.filter(f => f.type === "expense").map(finRow) }
-  defs.net = { title: "Tüm Kasa Hareketleri (seçili dönem)", summary: `Net kâr: ${money(netProfit)}`, rows: filteredFinance.map(finRow) }
+  defs.net = { title: "Tüm Kasa Hareketleri (seçili dönem)", summary: `Net kasa hareketi: ${money(netProfit)}`, rows: filteredFinance.map(finRow) }
   defs.ops = {
     title: "İşlemler (tamir + satış, seçili dönem)",
     summary: `${totalRepairs} tamir · ${totalSales} satış`,
@@ -813,7 +815,7 @@ export default function ReportsPage() {
         {/* Gerçek Kâr Analizi */}
         <Card className="bg-slate-800 border-slate-700">
           <CardHeader>
-            <CardTitle className="text-white text-base">💎 Gerçek Kâr (ciro değil, maliyetler düşülmüş)</CardTitle>
+            <CardTitle className="text-white text-base">💎 Kayıtlı maliyetlere göre katkı</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
@@ -839,6 +841,7 @@ export default function ReportsPage() {
                     {realProfit.customerDiscount > 0 && <div className="flex justify-between"><span className="text-slate-500">Müşteriye verilen tahsilat indirimi (cirodan zaten düşük)</span><span className="text-slate-400">₺{realProfit.customerDiscount.toLocaleString("tr-TR")}</span></div>}
                   </div>
                 )}
+                {filteredSales.some(s => s.missingCost) && <p className="text-xs text-amber-400">Maliyeti eksik satış: {filteredSales.filter(s => s.missingCost).length}. Toplam katkı kesin değildir.</p>}
                 <p className="text-xs text-slate-500">Satış kârı + tamir kârı + alınan indirim. Kira, maaş gibi sabit giderler dahil değildir. Eski satışlarda maliyet kaydı yoksa kâr olduğundan yüksek görünebilir.</p>
               </div>
             </div>

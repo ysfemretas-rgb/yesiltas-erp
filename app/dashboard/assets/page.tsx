@@ -221,7 +221,7 @@ export default function FixedAssetsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 min-w-0">
       {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
 
       <div className="flex items-center justify-between flex-wrap gap-3">
@@ -232,7 +232,7 @@ export default function FixedAssetsPage() {
           </h1>
           <p className="text-sm text-slate-400 mt-1">İşletmeye ait alet, ekipman, mobilya ve donanımlar.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2 min-w-0">
           <Button onClick={() => setIsImportOpen(true)} variant="outline" className="border-slate-600 text-slate-300">
             <Upload className="h-4 w-4 mr-2" />Excel ile Yükle
           </Button>
@@ -301,7 +301,7 @@ export default function FixedAssetsPage() {
             )}
           </div>
           <div className="flex gap-2 flex-wrap pt-2">
-            <div className="relative flex-1 min-w-[180px]">
+            <div className="relative flex-1 min-w-0">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-500" />
               <Input
                 value={searchTerm}
