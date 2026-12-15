@@ -1,5 +1,6 @@
 "use client"
 
+import { supabase } from "@/lib/supabase"
 import { allocateLandedCost } from "@/lib/landedCost"
 import { parseSaleExpense } from "@/lib/saleExpense"
 import { appConfirm } from "@/lib/appDialogs"
@@ -64,7 +65,21 @@ export default function PurchasesPage() {
   const [detail, setDetail] = useState<Purchase | null>(null)
   const [shipping, setShipping] = useState("")
   const [customs, setCustoms] = useState("")
-  useEffect(() => { setShipping(""); setCustoms("") }, [detail?.id])
+  const [landed, setLanded] = useState<any>(null)
+  const [landedReady, setLandedReady] = useState(false)
+  const [landedSaving, setLandedSaving] = useState(false)
+  useEffect(() => {
+    let active = true
+    setShipping(""); setCustoms(""); setLanded(null); setLandedReady(false)
+    if (detail?.kind === "supplier" && isManager) {
+      supabase.from("purchase_landed_costs").select("*").eq("purchase_id", detail.id).maybeSingle().then(({data,error}) => {
+        if (!active) return
+        if (error) { showToast("Masraf kaydı okunamadı.", "error"); return }
+        setLanded(data); setLandedReady(true)
+      })
+    }
+    return () => { active = false }
+  }, [detail?.id, isManager])
   const [statKey, setStatKey] = useState<string | null>(null)
   const [paying, setPaying] = useState(false)
   // Yanlış girilen alış fiyatı / para birimi düzeltme
@@ -417,17 +432,29 @@ export default function PurchasesPage() {
                   {remainingOf(detail) > 0.009 && <div className="flex justify-between text-amber-400"><span>Kalan borç</span><span>{money(remainingOf(detail))}</span></div>}
                 </div>
                 {detail.kind === "supplier" && isManager && <div className="space-y-2 rounded border border-slate-700 p-3 min-w-0">
-                  <p className="font-medium">Kargo / gümrük maliyet dağıtımı (önizleme)</p>
-                  <p className="text-xs text-slate-400">Net alış tutarına orantılı dağıtım. Stok, kasa, borç veya geçmiş satış kayıtları değiştirilmez.</p>
-                  <label className="block text-xs">Kargo (TL)<Input inputMode="decimal" value={shipping} onChange={e=>setShipping(e.target.value)} /></label>
-                  <label className="block text-xs">Gümrük (TL)<Input inputMode="decimal" value={customs} onChange={e=>setCustoms(e.target.value)} /></label>
+                  <p className="font-medium">Kargo / gümrük maliyet dağıtımı</p>
+                  <p className="text-xs text-slate-400">Net alış tutarına orantılı dağıtım. Kayıt ayrı masraf belgesi olarak saklanır; stok birim maliyeti, kasa, borç ve geçmiş satışlar değişmez.</p>
+                  {landed ? <div className="space-y-1 text-xs break-words"><p className="text-emerald-400">Kayıtlı masraf belgesi (işlem anındaki alış)</p><p>Kargo: {money(Number(landed.shipping))} · Gümrük: {money(Number(landed.customs))}</p>{landed.allocation.map((r:any,i:number)=><p key={i}>{landed.source_items[i]?.name}: {money(Number(r.share))} · Birim: {money(Number(r.unit))}</p>)}<p>Bu belge stok maliyetine aktarılmadı.</p></div> : <>
+                  <label className="block text-xs">Kargo (TL)<Input inputMode="decimal" disabled={landedSaving} value={shipping} onChange={e=>setShipping(e.target.value)} /></label>
+                  <label className="block text-xs">Gümrük (TL)<Input inputMode="decimal" disabled={landedSaving} value={customs} onChange={e=>setCustoms(e.target.value)} /></label>
                   {(() => {
                     const a=parseSaleExpense(shipping), b=parseSaleExpense(customs)
                     if(a===null||b===null) return <p role="alert" className="text-red-400 text-xs">Geçerli, negatif olmayan ve en fazla iki ondalıklı tutar giriniz.</p>
                     const result=allocateLandedCost(detail.items,Math.round((a+b)*100)/100)
                     if(!result) return <p className="text-amber-400 text-xs">Dağıtım için pozitif toplam alış tutarı ve geçerli adetler gerekir.</p>
-                    return <div className="space-y-1 text-xs break-words">{result.map((r,i)=><div key={i} className="border-t border-slate-700 pt-1"><p>{detail.items[i].name}</p><p>Masraf payı: {money(r.share)} · Yeni toplam: {money(r.total)}</p><p>Birim maliyet (yaklaşık): {money(r.unit)}</p></div>)}<p className="font-medium">Dağıtılan toplam: {money(a+b)}</p></div>
+                    return <div className="space-y-1 text-xs break-words">{result.map((r,i)=><div key={i} className="border-t border-slate-700 pt-1"><p>{detail.items[i].name}</p><p>Masraf payı: {money(r.share)} · Yeni toplam: {money(r.total)}</p><p>Birim maliyet (yaklaşık): {money(r.unit)}</p></div>)}<p className="font-medium">Dağıtılan toplam: {money(a+b)}</p><Button size="sm" disabled={!landedReady || landedSaving || a+b<=0} onClick={async()=>{
+                      if (!(await appConfirm("Masraf belgesi bir kez kaydedilir. Stok ve kasa değişmez. Devam edilsin mi?"))) return
+                      setLandedSaving(true)
+                      try {
+                        const {error}=await supabase.rpc("v93_save_landed_cost",{p_purchase:detail.id,p_shipping:a,p_customs:b,p_expected:detail.items.map(i=>({name:i.name,quantity:i.quantity,unitCostTRY:i.unitCostTRY}))})
+                        if(error) throw error
+                        const {data,error:readError}=await supabase.from("purchase_landed_costs").select("*").eq("purchase_id",detail.id).single()
+                        if(readError) throw readError
+                        setLanded(data); showToast("Masraf belgesi kaydedildi.","success")
+                      } catch(e) { console.error(e); showToast("Masraf belgesi doğrulanamadı; alışı yeniden açın.","error") } finally {setLandedSaving(false)}
+                    }}>Masraf belgesini kaydet</Button></div>
                   })()}
+                  </>}
                 </div>}
                 {detail.note && <p className="text-xs text-slate-400">Not: {detail.note}</p>}
                 <div className="flex gap-2 flex-wrap pt-1">

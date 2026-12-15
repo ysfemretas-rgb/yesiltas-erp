@@ -1,0 +1,1 @@
+YALNIZ AYRI TEST ORTAMI. Yedek al, SQL çalıştır, app/lib/public klasörlerini test dalına kopyala. Tam derleme ve SQL test edilmedi. Bu sürüm yalnız ayrı, tekil masraf belgesi saklar; envanter maliyeti, POS, rezervasyon ve kasa entegrasyonu yok. Belgesi olan alış FK nedeniyle silinemez; düzeltmeler eski belgeyi değiştirmez. Canlıya geçmeden bu davranışları değerlendir.
