@@ -1437,8 +1437,10 @@ Bu işlem geri alınamaz!`))) return
                     </div>
                     {saleDiscountType === "pct" && saleDiscountAmount > 0 && <p className="text-xs text-slate-500">%{saleDiscount} = {formatCurrency(saleDiscountAmount)}</p>}
                     {cartListSubtotal > 0 && (
+                      <>
                       <p className="text-xs text-slate-500">Sunucu sınırı: {serverDiscountLimit === null ? "Okunamadı; satış kaydı kapalı" : `%${serverDiscountLimit}`} </p>
                       <p className="text-xs text-slate-500">Toplam iskonto {formatCurrency(cartTotalDiscount)} • Maks. {formatCurrency(maxCartDiscount)} (%{effectiveDiscountLimit})</p>
+                      </>
                     )}
                   </div>
                   {cartTotalDiscount > maxCartDiscount + 0.005 && (
