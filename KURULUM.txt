@@ -1,1 +1,5 @@
-v100-rc1: Yalnızca servis ücreti düzeltmesi. Final değildir. SQL ayrı ortamda doğrulanmadan canlıya uygulamayın. NOT VALID kısıtı eski geçersiz kayıtların güncellenmesini engelleyebilir. Tam derleme yapılmadı. Kalan finansal entegrasyonlar, güvenli temizleme, geri yükleme ve sunucu testleri tamamlanmadı.
+RC2 sınırlı düzeltme; final değildir.
+app, lib, public klasörlerini proje köküne kopyalayın. Önce npm run build çalıştırın.
+SQL dosyasını önce ayrı Supabase test projesinde uygulayın. Canlıya otomatik uygulanmaz.
+Servis iskonto sınırı sabit %5 olarak seçildi; eski yerel ayar artık servis formunda kullanılmaz. Geçmiş kayıtlar değiştirilmez; ücret/iskonto değişirse yeni sınır geçerlidir. Parça çıkarma veya teklif işlemi sınırı aşarsa sunucu reddedebilir; uçtan uca test gerekir.
+Genel test temizliği, POS, rezervasyon dönüşümü, kalıcı maliyet ve atomik geri yükleme bu pakette yoktur.

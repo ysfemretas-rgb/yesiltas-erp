@@ -10,3 +10,17 @@ export function repairFeeError(raw: string): string | null {
 export function parseRepairFee(raw: string): number | null {
   return repairFeeError(raw) === null ? Number(raw.trim().replace(",", ".")) : null
 }
+
+// Kuruş cinsinden aşağı yuvarlanır: %5 sınırı hiçbir zaman aşılmaz.
+export function repairDiscountLimit(gross: number): number {
+  return Math.floor(Math.round(gross * 100) * 5 / 100) / 100
+}
+export function parseRepairDiscount(raw: string): number | null {
+  return raw.trim() === "" ? 0 : parseRepairFee(raw)
+}
+export function repairDiscountError(raw: string, gross: number | null): string | null {
+  const value = parseRepairDiscount(raw)
+  if (value === null) return "Geçerli, negatif olmayan ve en fazla iki ondalıklı iskonto giriniz."
+  if (gross === null) return "Önce geçerli servis ücreti giriniz."
+  return value > repairDiscountLimit(gross) ? "İskonto maksimum %5 sınırını aşıyor, kaydedilemez." : null
+}
