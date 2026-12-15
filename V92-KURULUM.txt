@@ -1,0 +1,1 @@
+v91 üzerine app, lib, public klasörlerini kopyalayın. SQL yok. Önce test dalında derleyin. Bu paket yalnız salt okunur maliyet önizlemesidir.

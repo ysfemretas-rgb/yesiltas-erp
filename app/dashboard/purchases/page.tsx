@@ -1,5 +1,7 @@
 "use client"
 
+import { allocateLandedCost } from "@/lib/landedCost"
+import { parseSaleExpense } from "@/lib/saleExpense"
 import { appConfirm } from "@/lib/appDialogs"
 import { useNumberPrompt } from "@/components/NumberPrompt"
 import { getStockAlertConfig, desiredMinQuantity } from "@/lib/stockAlerts"
@@ -60,6 +62,9 @@ export default function PurchasesPage() {
   const [page, setPage] = useState(1)
   const [newKind, setNewKind] = useState<null | "supplier" | "customer">(null)
   const [detail, setDetail] = useState<Purchase | null>(null)
+  const [shipping, setShipping] = useState("")
+  const [customs, setCustoms] = useState("")
+  useEffect(() => { setShipping(""); setCustoms("") }, [detail?.id])
   const [statKey, setStatKey] = useState<string | null>(null)
   const [paying, setPaying] = useState(false)
   // Yanlış girilen alış fiyatı / para birimi düzeltme
@@ -411,6 +416,19 @@ export default function PurchasesPage() {
                   <div className="flex justify-between text-emerald-400"><span>Ödenen</span><span>{money(detail.paid)}</span></div>
                   {remainingOf(detail) > 0.009 && <div className="flex justify-between text-amber-400"><span>Kalan borç</span><span>{money(remainingOf(detail))}</span></div>}
                 </div>
+                {detail.kind === "supplier" && isManager && <div className="space-y-2 rounded border border-slate-700 p-3 min-w-0">
+                  <p className="font-medium">Kargo / gümrük maliyet dağıtımı (önizleme)</p>
+                  <p className="text-xs text-slate-400">Net alış tutarına orantılı dağıtım. Stok, kasa, borç veya geçmiş satış kayıtları değiştirilmez.</p>
+                  <label className="block text-xs">Kargo (TL)<Input inputMode="decimal" value={shipping} onChange={e=>setShipping(e.target.value)} /></label>
+                  <label className="block text-xs">Gümrük (TL)<Input inputMode="decimal" value={customs} onChange={e=>setCustoms(e.target.value)} /></label>
+                  {(() => {
+                    const a=parseSaleExpense(shipping), b=parseSaleExpense(customs)
+                    if(a===null||b===null) return <p role="alert" className="text-red-400 text-xs">Geçerli, negatif olmayan ve en fazla iki ondalıklı tutar giriniz.</p>
+                    const result=allocateLandedCost(detail.items,Math.round((a+b)*100)/100)
+                    if(!result) return <p className="text-amber-400 text-xs">Dağıtım için pozitif toplam alış tutarı ve geçerli adetler gerekir.</p>
+                    return <div className="space-y-1 text-xs break-words">{result.map((r,i)=><div key={i} className="border-t border-slate-700 pt-1"><p>{detail.items[i].name}</p><p>Masraf payı: {money(r.share)} · Yeni toplam: {money(r.total)}</p><p>Birim maliyet (yaklaşık): {money(r.unit)}</p></div>)}<p className="font-medium">Dağıtılan toplam: {money(a+b)}</p></div>
+                  })()}
+                </div>}
                 {detail.note && <p className="text-xs text-slate-400">Not: {detail.note}</p>}
                 <div className="flex gap-2 flex-wrap pt-1">
                   {detail.kind === "supplier" && remainingOf(detail) > 0.009 && (
