@@ -1,0 +1,3 @@
+v95 sınırlı güncelleme: alış seçimi. v93 ve v94 SQL kurulu olmalıdır.
+Yedek alın. supabase-v95.sql dosyasını çalıştırın. components, lib, public klasörlerini projeye kopyalayın, commit/push yapın. Vercel derlemesini kontrol edin.
+Stok maliyetine kalıcı aktarım bu pakette yoktur. SQL canlıda çalıştırılmadı; tam derleme yapılmadı. Mevcut v94 geri alma fonksiyonu değiştirilmedi.
