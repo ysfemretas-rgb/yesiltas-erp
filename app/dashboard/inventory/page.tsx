@@ -1,6 +1,9 @@
 "use client"
 
 import { StockReservations } from "@/components/inventory/StockReservations"
+import { supabase } from "@/lib/supabase"
+import { eligibleDeviceCost } from "@/lib/deviceCostEligibility"
+import { inventoryContribution } from "@/lib/inventoryContribution"
 import { DeviceCosts } from "@/components/inventory/DeviceCosts"
 import { suggestedOrderQuantity } from "@/lib/orderSuggestion"
 import { appConfirm } from "@/lib/appDialogs"
@@ -93,6 +96,27 @@ export default function InventoryPage() {
   const { authorized, checking } = usePageAccess("Envanter")
   const isManager = useIsManager()
 
+  const [costRevision, setCostRevision] = useState(0)
+  const [deviceTotals, setDeviceTotals] = useState<Record<string, number> | null>(null)
+  useEffect(() => {
+    if (!isManager) { setDeviceTotals(null); return }
+    let active = true
+    setDeviceTotals(null)
+    const load = async () => {
+      try {
+        const totals: Record<string, number> = {}
+        for (let offset = 0; ; offset += 500) {
+          const {data,error} = await supabase.from("device_cost_entries").select("product_id,amount").order("id").range(offset,offset+499)
+          if (error || !Array.isArray(data)) throw new Error("Masraf listesi eksik")
+          for (const row of data) { const n = Number(row.amount); if (!Number.isFinite(n) || n < 0) throw new Error("Geçersiz masraf"); totals[row.product_id] = (totals[row.product_id] || 0) + Math.round(n * 100) }
+          if (data.length < 500) break
+        }
+        if (active) setDeviceTotals(Object.fromEntries(Object.entries(totals).map(([id,cents]) => [id,cents/100])))
+      } catch { if (active) setDeviceTotals(null) }
+    }
+    void load()
+    return () => { active = false }
+  }, [isManager, costRevision])
   const [statKey, setStatKey] = useState<string | null>(null)
   const [inventory, setInventory] = useState<InventoryItem[]>([])
   const [removedList, setRemovedList] = useState<RemovedEntry[]>([]) // "Çıkanlar": iade/elden çıkarılan ürünler
@@ -389,7 +413,14 @@ export default function InventoryPage() {
     return sum + (priceInTRY * item.quantity)
   }, 0)
   const totalSaleValue = activeInventory.reduce((sum, item) => sum + (item.salePrice * item.quantity), 0)
-  const totalProfit = totalSaleValue - totalPurchaseValue
+  const extraFor = (i: InventoryItem): number | null => eligibleDeviceCost(i) ? (deviceTotals === null ? null : deviceTotals[i.id] ?? 0) : 0
+  const fullCost = (i: InventoryItem): number | null => {
+    const extra = extraFor(i)
+    return extra === null ? null : inventoryContribution(unitCostTRY(i.purchasePrice, i.purchaseCurrency, rates), extra, i.salePrice).cost
+  }
+  const fullCostKnown = activeInventory.every(i => i.quantity <= 0 || fullCost(i) !== null)
+  const totalFullCost = fullCostKnown ? activeInventory.reduce((sum,i) => sum + (fullCost(i) ?? 0) * i.quantity,0) : null
+  const totalProfit = totalFullCost === null ? null : totalSaleValue - totalFullCost
 
   const updateQuantity = async (id: string, delta: number) => {
     const item = inventory.find(i => i.id === id)
@@ -548,6 +579,9 @@ export default function InventoryPage() {
       "Alış Fiyatı": i.purchasePrice,
       "Para Birimi": i.purchaseCurrency,
       "Kâr Marjı (%)": i.profitMargin,
+      "Cihaz Masrafı (TL)": extraFor(i) ?? "Doğrulanamadı",
+      "Toplam Birim Maliyet (TL)": fullCost(i) ?? "Doğrulanamadı",
+      "Tahmini Birim Katkı (TL)": fullCost(i) === null ? "Doğrulanamadı" : i.salePrice - fullCost(i)!,
       "Satış Fiyatı (TL)": i.salePrice,
       "Tedarikçi": i.supplier,
       "Parça Kodu / Barkod": i.supplierBarcode || "",
@@ -990,7 +1024,7 @@ export default function InventoryPage() {
       <div className="flex items-center justify-between flex-wrap gap-2">
         <h1 className="text-3xl font-bold tracking-tight text-white">📦 Envanter</h1>
         {isManager && <DeviceHistoryDialog />}
-        {isManager && <DeviceCosts items={inventory} />}
+        {isManager && <DeviceCosts items={inventory} onCostsChanged={() => setCostRevision(v => v + 1)} />}
         {isManager && <StockReservations items={inventory} />}
         <div className="flex gap-2 flex-wrap">
           <Button onClick={exportInventory} variant="outline" className="border-slate-600 text-slate-300">
@@ -1404,11 +1438,12 @@ export default function InventoryPage() {
         </Card>
         <Card onClick={() => setStatKey("cost")} className="cursor-pointer hover:border-slate-500 transition-colors bg-slate-900 border-slate-700">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-slate-400">Toplam Maliyet</CardTitle>
+            <CardTitle className="text-sm font-medium text-slate-400">Stok Alış Maliyeti</CardTitle>
             <Barcode className="h-4 w-4 text-amber-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-amber-400">{formatCurrency(totalPurchaseValue)}</div>
+            <div className="text-xs text-slate-400 break-words">Masraflar dahil: {totalFullCost === null ? "Doğrulanamadı" : formatCurrency(totalFullCost)}</div>
           </CardContent>
         </Card>
         <Card onClick={() => setStatKey("saleValue")} className="cursor-pointer hover:border-slate-500 transition-colors bg-slate-900 border-slate-700">
@@ -1422,13 +1457,13 @@ export default function InventoryPage() {
         </Card>
         <Card onClick={() => setStatKey("profit")} className="cursor-pointer hover:border-slate-500 transition-colors bg-slate-900 border-slate-700">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-slate-400">Tahmini Kar</CardTitle>
+            <CardTitle className="text-sm font-medium text-slate-400">Tahmini Katkı</CardTitle>
             <TrendingUp className="h-4 w-4 text-green-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-green-400">{formatCurrency(totalProfit)}</div>
+            <div className="text-2xl font-bold text-green-400">{totalProfit === null ? "Doğrulanamadı" : formatCurrency(totalProfit)}</div>
             <div className="text-xs text-slate-500">
-              %{totalPurchaseValue > 0 ? Math.round((totalProfit / totalPurchaseValue) * 100) : 0} marj
+              {totalProfit !== null && totalFullCost !== null && totalFullCost > 0 ? `%${(totalProfit / totalFullCost * 100).toFixed(2)} maliyet üzerinden` : "Oran hesaplanamadı"}
             </div>
           </CardContent>
         </Card>
@@ -1437,7 +1472,6 @@ export default function InventoryPage() {
 {(() => {
   const money = (n: number) => new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(n)
   const defs: Record<string, { title: string; rows: StatRow[]; summary?: string }> = {}
-  const costTRY = (i: typeof inventoryWithPrices[number]) => (i.purchaseCurrency === "USD" ? i.purchasePrice * rates.USD : i.purchaseCurrency === "EUR" ? i.purchasePrice * rates.EUR : i.purchasePrice)
   const rowOf = (i: typeof inventoryWithPrices[number], right: string, rightClass: string): StatRow => ({
     id: i.id,
     title: i.name,
@@ -1447,13 +1481,13 @@ export default function InventoryPage() {
     rightClass,
     onClick: () => { setStatKey(null); setSearchTerm(i.productCode || i.name) },
   })
-  const inStock = inventoryWithPrices.filter(i => i.quantity > 0)
+  const inStock = activeInventory.filter(i => i.quantity > 0)
   defs.all = { title: "Tüm Ürünler", rows: inventoryWithPrices.map(i => rowOf(i, `${i.quantity} adet`, stockLevel(i) === "out" ? "text-red-400" : stockLevel(i) === "low" ? "text-amber-400" : "text-white")) }
   defs.low = { title: "Kritik Stoktaki Ürünler (sarı)", rows: criticalItems.map(i => rowOf(i, `${i.quantity}/${i.minQuantity}`, "text-amber-400")) }
   defs.out = { title: "Tükenen Ürünler (stok 0)", rows: outItems.map(i => rowOf(i, "0 adet", "text-red-400")) }
-  defs.cost = { title: "Stok Maliyeti (ürün bazında)", summary: `Toplam: ${money(totalPurchaseValue)}`, rows: inStock.map(i => rowOf(i, money(costTRY(i) * i.quantity), "text-amber-400")).sort((a, b) => 0) }
+  defs.cost = { title: "Stok Maliyeti (ürün bazında)", summary: `Alış: ${money(totalPurchaseValue)} • Masraflar dahil: ${totalFullCost === null ? "Doğrulanamadı" : money(totalFullCost)}`, rows: inStock.map(i => rowOf(i, fullCost(i) === null ? "Doğrulanamadı" : money(fullCost(i)! * i.quantity), "text-amber-400")).sort((a, b) => 0) }
   defs.saleValue = { title: "Stok Satış Değeri (ürün bazında)", summary: `Toplam: ${money(totalSaleValue)}`, rows: inStock.map(i => rowOf(i, money(i.salePrice * i.quantity), "text-emerald-400")) }
-  defs.profit = { title: "Tahmini Kâr (ürün bazında)", summary: `Toplam: ${money(totalProfit)}`, rows: inStock.map(i => rowOf(i, money((i.salePrice - costTRY(i)) * i.quantity), "text-green-400")) }
+  defs.profit = { title: "Tahmini Kâr (ürün bazında)", summary: `Toplam: ${totalProfit === null ? "Doğrulanamadı" : money(totalProfit)}`, rows: inStock.map(i => rowOf(i, fullCost(i) === null ? "Doğrulanamadı" : money((i.salePrice - fullCost(i)!) * i.quantity), "text-green-400")) }
   const def = statKey ? defs[statKey] : null
   return <StatListDialog open={!!def} onOpenChange={(o) => { if (!o) setStatKey(null) }} title={def?.title || ""} rows={def?.rows || []} summary={def?.summary} />
 })()}
@@ -1575,6 +1609,8 @@ export default function InventoryPage() {
                   ? item.purchasePrice * rates.EUR
                   : item.purchasePrice
 
+              const extra = extraFor(item)
+              const contribution = extra === null ? null : inventoryContribution(purchaseInTRY, extra, item.salePrice)
               return (
                 <div key={item.id} className={`rounded-lg border p-4 ${level === "out" ? "border-red-700 bg-red-900/20" : level === "low" ? "border-amber-600 bg-amber-900/15" : "border-slate-700 bg-slate-800/50"}`}>
                   <div className="flex items-start justify-between mb-2 gap-3">
@@ -1665,7 +1701,7 @@ export default function InventoryPage() {
                     <div className="text-right">
                       <div className="font-bold text-emerald-400">{formatCurrency(item.salePrice)}</div>
                       <div className="text-xs text-slate-400">Satış fiyatı</div>
-                      {(item.purchaseCurrency === "TRY" || !isFallback) && item.purchasePrice > 0 && <div className="text-xs text-slate-400">Öneri: {formatCurrency(calculateSalePrice(item.purchasePrice,item.purchaseCurrency,item.profitMargin,rates))}</div>}
+                      {contribution && (item.purchaseCurrency === "TRY" || !isFallback) && item.purchasePrice > 0 && <div className="text-xs text-slate-400">Öneri: {formatCurrency((contribution ? contribution.cost * (1 + item.profitMargin / 100) : 0))}</div>}
                     </div>
                   </div>
 
@@ -1676,15 +1712,16 @@ export default function InventoryPage() {
                       {item.purchasePrice} ({formatCurrency(purchaseInTRY)})
                     </div>
                     <div>
-                      <span className="text-slate-500">Kar:</span>{" "}
+                      <span className="text-slate-500">Hedef oran:</span>{" "}
                       <span className="text-emerald-400">%{item.profitMargin}</span>
                     </div>
                     <div>
-                      <span className="text-slate-500">Birim Kar:</span>{" "}
-                      <span className="text-green-400">{formatCurrency(item.salePrice - purchaseInTRY)}</span>
+                      <span className="text-slate-500">Tahmini birim katkı:</span>{" "}
+                      <span className="text-green-400">{contribution ? formatCurrency(contribution.contribution) : "Doğrulanamadı"}</span>
                     </div>
                   </div>
 
+                  {eligibleDeviceCost(item) && <div className="text-xs text-slate-400 mb-3 break-words">Cihaz masrafı: {extra === null ? "Doğrulanamadı" : formatCurrency(extra)} · Toplam birim maliyet: {contribution ? formatCurrency(contribution.cost) : "Doğrulanamadı"}{contribution && <> · Maliyet üzerinden oran: {contribution.markup === null ? "—" : contribution.markup.toFixed(2)+"%"} · Satış marjı: {contribution.margin === null ? "—" : contribution.margin.toFixed(2)+"%"}</>}</div>}
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
                     {viewTab === "removed" ? (
                       // v60: "Çıkanlar" sekmesinde stok artık canlı/kullanılabilir değil — +/- ve ilerleme
