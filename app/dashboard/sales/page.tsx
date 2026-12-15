@@ -1,7 +1,7 @@
 "use client"
 
 import { parseSaleExpense, saleExpenseError } from "@/lib/saleExpense"
-import { supabase } from "@/lib/supabase"
+import { supabase, fetchAllRows } from "@/lib/supabase"
 import { appPrompt, appConfirm } from "@/lib/appDialogs"
 import { fetchPurchases } from "@/lib/purchases"
 import { fetchDevicePurchases } from "@/lib/devicePurchases"
@@ -428,6 +428,18 @@ export default function SalesPage() {
     if (failedNames.length > 0) throw new Error(`Stok güncellenemedi: ${failedNames.join(", ")}`)
   }
 
+  const [reservedStock, setReservedStock] = useState<Record<string, number> | null>(null)
+  const readReservedStock = async () => {
+    const rows = await fetchAllRows("stock_reservations", "created_at")
+    const result: Record<string, number> = {}
+    for (const row of rows) if (!row.cancelled_at) result[row.product_id] = (result[row.product_id] || 0) + Number(row.quantity)
+    return result
+  }
+  const sellable = (p: InventoryItem) => reservedStock === null ? 0 : Math.max(0, p.quantity - (reservedStock[p.id] || 0))
+  const stockInvalid = reservedStock === null || cart.some(i => {
+    const p = products.find(x => x.id === i.productId)
+    return !p || cart.filter(x => x.productId === i.productId).reduce((n,x) => n+x.quantity,0) > sellable(p)
+  })
   const eligibleDeviceCost = (product: InventoryItem) => product.category === "İkinci El" && product.purchaseCurrency === "TRY" && !!product.imei?.trim()
   const addToCart = (product: InventoryItem, quantity: number = 1) => {
     if (!product || quantity < 1) return
@@ -437,8 +449,8 @@ export default function SalesPage() {
     }
     const existing = cart.find(item => item.productId === product.id)
     const nextQty = (existing?.quantity || 0) + quantity
-    if (nextQty > product.quantity) {
-      showToast(`${product.name} — stokta sadece ${product.quantity} adet var.`, "error")
+    if (nextQty > sellable(product)) {
+      showToast(`${product.name} — satılabilir stok ${sellable(product)} adet.`, "error")
       return
     }
     if (existing) {
@@ -481,7 +493,7 @@ export default function SalesPage() {
       return
     }
     const product = products.find(p => p.id === productId)
-    if (product && quantity > product.quantity) return
+    if (product && quantity > sellable(product)) return
     setCart(cart.map(item => item.productId === productId ? repriceItem({ ...item, quantity }) : item))
   }
 
@@ -576,6 +588,10 @@ export default function SalesPage() {
     if (!showNewSale) return
     let active = true
     setDeviceCostTotals(null)
+    setReservedStock(null)
+    const refreshReservations = () => readReservedStock().then(data => { if (active) setReservedStock(data) }).catch(() => { if (active) setReservedStock(null) })
+    refreshReservations()
+    const reservationTimer = window.setInterval(refreshReservations, 10000)
     fetchSelectableInventory().then(data => { if (active) setProducts(data) }).catch(console.error)
     supabase.rpc("v89_device_cost_totals").then(({ data, error }) => {
       if (!active) return
@@ -584,7 +600,7 @@ export default function SalesPage() {
       for (const row of data) totals[String(row.product_id)] = Number(row.total)
       setDeviceCostTotals(totals)
     })
-    return () => { active = false }
+    return () => { active = false; window.clearInterval(reservationTimer) }
   }, [showNewSale])
 
   // Çift dokunma koruması: "Satışı Tamamla"ya iki kez basılırsa (telefonda yavaş bağlantıda sık olur)
@@ -606,6 +622,15 @@ export default function SalesPage() {
 
   const doCompleteSale = async () => {
     if (!selectedCustomer || cart.length === 0) return
+    if (stockInvalid) { showToast("Satılabilir stok yetersiz veya doğrulanamadı.", "error"); return }
+    try {
+      const [fresh, reserved] = await Promise.all([fetchSelectableInventory(), readReservedStock()])
+      setProducts(fresh); setReservedStock(reserved)
+      if (cart.some(i => { const p = fresh.find(x => x.id === i.productId); return !p || cart.filter(x => x.productId === i.productId).reduce((n,x)=>n+x.quantity,0) > Math.max(0,p.quantity-(reserved[i.productId]||0)) })) {
+        showToast("Satılabilir stok değişti. Sepeti kontrol edin.", "error"); return
+      }
+    } catch { setReservedStock(null); showToast("Stok doğrulanamadı.", "error"); return }
+
     if (expenseInvalid) { showToast(extraCostError || commissionError || "Geçersiz ek maliyet.", "error"); return }
     if (serverDiscountLimit === null) { showToast("Sunucu iskonto sınırı okunamadı. Sayfayı yenileyin.", "error"); return }
     const customer = customers.find(c => c.id === selectedCustomer)
@@ -1359,7 +1384,7 @@ Bu işlem geri alınamaz!`))) return
                   {product.supplierBarcode && <div className="text-[10px] font-mono text-slate-300">{product.supplierBarcode}</div>}
                   {product.productCode && <div className="text-[10px] font-mono text-amber-400">{product.productCode}</div>}
                   <div className={`text-xs ${product.quantity <= 0 ? "text-red-400" : "text-slate-400"}`}>
-                    {formatCurrency(product.salePrice)} | 📦 Stok: {product.quantity}{product.quantity <= 0 && " (tükendi)"}
+                    {formatCurrency(product.salePrice)} | 📦 Fiziksel: {product.quantity} · Rezerve: {reservedStock === null ? "?" : reservedStock[product.id] || 0} · Satılabilir: {reservedStock === null ? "?" : sellable(product)}
                   </div>
                   <div className="flex items-center gap-2 mt-2">
                     <Input
@@ -1367,7 +1392,7 @@ Bu işlem geri alınamaz!`))) return
                       inputMode="numeric"
                       pattern="[0-9]*"
                       min={1}
-                      max={product.quantity}
+                      max={sellable(product)}
                       defaultValue={1}
                       className="w-16 h-8 bg-slate-900 border-slate-600 text-white text-sm"
                       id={`qty-${product.id}`}
@@ -1587,9 +1612,10 @@ Bu işlem geri alınamaz!`))) return
                   {remaining > 0 && paymentMethod !== "partial" && !isSplit && (
                     <div className="text-sm text-amber-400">⏳ Kalan Borç: {formatCurrency(remaining)}</div>
                   )}
+                  {stockInvalid && <p role="alert" className="text-xs text-red-400">Satılabilir stok yetersiz veya henüz doğrulanamadı.</p>}
                   <Button
                     onClick={handleCompleteSale}
-                    disabled={expenseInvalid || serverDiscountLimit === null || savingSale || !selectedCustomer || cart.length === 0 || cartTotalDiscount > maxCartDiscount + 0.005}
+                    disabled={stockInvalid || expenseInvalid || serverDiscountLimit === null || savingSale || !selectedCustomer || cart.length === 0 || cartTotalDiscount > maxCartDiscount + 0.005}
                     className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50"
                   >
                     {savingSale ? "⏳ Kaydediliyor..." : <>✅ {paymentMethod === "unpaid" ? "Satışı Kaydet (Ödenmedi)" : "Satışı Tamamla"}</>}

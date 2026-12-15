@@ -1,0 +1,1 @@
+RC2 üzerine yalnızca app, components, lib ve public klasörlerini kopyalayın. SQL yok. GitHub Desktop commit/push, Vercel derlemesini kontrol edin. Bu paket iki arayüz bulgusunu hedefler; otomatik POS, rezervasyondan satış, kalıcı maliyet ve temizlik tamamlanmadı. Test kayıtlarını şimdilik saklayın.
