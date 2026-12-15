@@ -1,0 +1,6 @@
+v97 SINIRLI SUNUCU ÖN SÜRÜMÜ
+Canlıya kurulum için onaylı değildir. SQL yalnızca ayrı test ortamında denenmelidir.
+Rezervasyon dönüşüm fonksiyonu tarayıcı rollerine kapalıdır; arayüz entegrasyonu yoktur.
+Mevcut satış fonksiyonunu çağırır; tek satır ve tam nakit ödeme ile sınırlıdır. Satış iptalinde rezervasyon otomatik açılmaz. Bağlı satışın doğrudan silinmesi FK ile engellenir.
+Stok maliyet aktarımı ve POS komisyonu bu pakette yoktur. v95 belirsiz isteği çözülmemiştir.
+Sürüm dosyaları yalnızca test ortamı içindir. v96 bileşeni değiştirilmez.
