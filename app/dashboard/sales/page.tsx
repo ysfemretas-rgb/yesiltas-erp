@@ -113,6 +113,8 @@ export default function SalesPage() {
   const [sales, setSales] = useState<Sale[]>([])
   const [deviceCostTotals, setDeviceCostTotals] = useState<Record<string, number> | null>(null)
   const [cart, setCart] = useState<SaleItem[]>([])
+  const [catalogQuantities, setCatalogQuantities] = useState<Record<string,string>>({})
+  const addingRef = useRef(false)
   const [selectedCustomer, setSelectedCustomer] = useState<string>("")
 
   const [customerSearch, setCustomerSearch] = useState("")
@@ -441,21 +443,28 @@ export default function SalesPage() {
     return !p || cart.filter(x => x.productId === i.productId).reduce((n,x) => n+x.quantity,0) > sellable(p)
   })
   const eligibleDeviceCost = (product: InventoryItem) => product.category === "İkinci El" && product.purchaseCurrency === "TRY" && !!product.imei?.trim()
-  const addToCart = (product: InventoryItem, quantity: number = 1) => {
-    if (!product || quantity < 1) return
+  const addToCart = async (product: InventoryItem, quantity: number = 1) => {
+    if (!product || !Number.isSafeInteger(quantity) || quantity < 1 || addingRef.current) return
+    addingRef.current = true
+    try {
+      const [fresh, reserved] = await Promise.all([fetchSelectableInventory(), readReservedStock()])
+      setProducts(fresh); setReservedStock(reserved)
+      const current = fresh.find(p => p.id === product.id)
+      if (!current || (cart.find(i => i.productId === product.id)?.quantity || 0) + quantity > Math.max(0,current.quantity-(reserved[product.id]||0))) {
+        showToast("Satılabilir stok yetersiz.", "error"); return
+      }
+      product = current
+    } catch { setReservedStock(null); showToast("Stok doğrulanamadı.", "error"); return }
+    finally { addingRef.current = false }
     if (eligibleDeviceCost(product) && (deviceCostTotals === null || !Number.isFinite(deviceCostTotals[product.id] ?? 0))) {
       showToast("Cihaz maliyetleri henüz doğrulanmadı.", "error")
       return
     }
     const existing = cart.find(item => item.productId === product.id)
     const nextQty = (existing?.quantity || 0) + quantity
-    if (nextQty > sellable(product)) {
-      showToast(`${product.name} — satılabilir stok ${sellable(product)} adet.`, "error")
-      return
-    }
     if (existing) {
-      setCart(cart.map(item =>
-        item.productId === product.id ? { ...item, quantity: nextQty } : item
+      setCart(prev => prev.map(item =>
+        item.productId === product.id ? repriceItem({ ...item, quantity: nextQty }) : item
       ))
     } else {
       setCart([...cart, { productId: product.id, name: product.name, price: product.salePrice, listPrice: product.salePrice, purchasePrice: round2(purchaseInTRY(product) + (eligibleDeviceCost(product) ? (deviceCostTotals?.[product.id] ?? 0) : 0)), quantity, ...(expertiseFor(product) ? { note: expertiseFor(product) } : {}) }])
@@ -589,10 +598,16 @@ export default function SalesPage() {
     let active = true
     setDeviceCostTotals(null)
     setReservedStock(null)
-    const refreshReservations = () => readReservedStock().then(data => { if (active) setReservedStock(data) }).catch(() => { if (active) setReservedStock(null) })
+    let refreshing = false
+    const refreshReservations = async () => {
+      if (refreshing) return
+      refreshing = true
+      try { const [fresh,data] = await Promise.all([fetchSelectableInventory(),readReservedStock()]); if (active) { setProducts(fresh); setReservedStock(data) } }
+      catch { if (active) setReservedStock(null) }
+      finally { refreshing = false }
+    }
     refreshReservations()
-    const reservationTimer = window.setInterval(refreshReservations, 10000)
-    fetchSelectableInventory().then(data => { if (active) setProducts(data) }).catch(console.error)
+    const reservationTimer = window.setInterval(refreshReservations, 3000)
     supabase.rpc("v89_device_cost_totals").then(({ data, error }) => {
       if (!active) return
       if (error || !Array.isArray(data)) { showToast("Cihaz maliyetleri okunamadı. İkinci el cihaz satışı için pencereyi yeniden açın.", "error"); return }
@@ -1392,17 +1407,16 @@ Bu işlem geri alınamaz!`))) return
                       inputMode="numeric"
                       pattern="[0-9]*"
                       min={1}
-                      max={sellable(product)}
-                      defaultValue={1}
+                      max={Math.max(0,sellable(product)-(cart.find(i=>i.productId===product.id)?.quantity||0))}
+                      value={catalogQuantities[product.id] ?? "1"}
+                      onChange={e=>setCatalogQuantities(prev=>({...prev,[product.id]:e.target.value}))}
                       className="w-16 h-8 bg-slate-900 border-slate-600 text-white text-sm"
                       id={`qty-${product.id}`}
                     />
                     <Button
                       size="sm"
-                      onClick={() => {
-                        const input = document.getElementById(`qty-${product.id}`) as HTMLInputElement
-                        addToCart(product, Number(input?.value) || 1)
-                      }}
+                      disabled={reservedStock===null || !Number.isSafeInteger(Number(catalogQuantities[product.id] ?? "1")) || Number(catalogQuantities[product.id] ?? "1") < 1 || Number(catalogQuantities[product.id] ?? "1") + (cart.find(i=>i.productId===product.id)?.quantity||0) > sellable(product)}
+                      onClick={() => { void addToCart(product, Number(catalogQuantities[product.id] ?? "1")) }}
                       className="bg-emerald-600 hover:bg-emerald-700 h-8 px-2"
                     >
                       <Plus className="w-3 h-3" />

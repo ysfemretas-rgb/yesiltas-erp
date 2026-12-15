@@ -1,0 +1,1 @@
+RC3 üzerine app, components, lib, public klasörlerini kopyalayın. Yeni SQL gerekmez. Commit/push ve Vercel derlemesini kontrol edin. RC4-TEST-PROMPT.txt ile aktif test yapın. Bu paket iki öncelikli hataya yönelik; kalan finansal entegrasyonlar ve servis iptali dahil değildir. Tam derleme ve canlı test yapılmadı.
