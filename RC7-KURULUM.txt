@@ -1,0 +1,3 @@
+RC7: app, lib, public klasörlerini kopyala. npm run build, ardından commit/push. SQL yok.
+Stok toplamları birim kuruş x adet politikasıyla hesaplanır. Eski alış toplamı birkaç kuruş değişebilir; kayıtlar değişmez.
+Dahili barkod boş parça barkodu alanına UUID tabanlı kod üretir. Mevcut kod korunur. Kaydetmeden önce sorgu ile kontrol edilir; eşzamanlı benzersizlik DB kısıtı yoktur. Finansal iptaller ve diğer entegrasyonlar dahil değildir.

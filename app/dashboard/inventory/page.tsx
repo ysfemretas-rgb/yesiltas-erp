@@ -3,6 +3,7 @@
 import { StockReservations } from "@/components/inventory/StockReservations"
 import { supabase } from "@/lib/supabase"
 import { eligibleDeviceCost } from "@/lib/deviceCostEligibility"
+import { cents, stockLineCents, internalBarcode } from "@/lib/stockMoney"
 import { inventoryContribution } from "@/lib/inventoryContribution"
 import { DeviceCosts } from "@/components/inventory/DeviceCosts"
 import { suggestedOrderQuantity } from "@/lib/orderSuggestion"
@@ -406,21 +407,17 @@ export default function InventoryPage() {
   const lowStockItems = activeInventory.filter(item => item.minQuantity > 0 && item.quantity <= item.minQuantity) // sipariş gerektirenler (tükenenler dahil)
   const outItems = activeInventory.filter(item => stockLevel(item) === "out") // stoğu 0 olan HER ürün (kırmızı)
   const criticalItems = activeInventory.filter(item => stockLevel(item) === "low") // stoğu min. adede inmiş ama 0 olmayan (sarı)
-  const totalPurchaseValue = activeInventory.reduce((sum, item) => {
-    let priceInTRY = item.purchasePrice
-    if (item.purchaseCurrency === "USD") priceInTRY = item.purchasePrice * rates.USD
-    else if (item.purchaseCurrency === "EUR") priceInTRY = item.purchasePrice * rates.EUR
-    return sum + (priceInTRY * item.quantity)
-  }, 0)
-  const totalSaleValue = activeInventory.reduce((sum, item) => sum + (item.salePrice * item.quantity), 0)
+  const baseCost = (i: InventoryItem) => unitCostTRY(i.purchasePrice, i.purchaseCurrency, rates)
+  const totalPurchaseValue = activeInventory.reduce((sum,i) => sum + stockLineCents(baseCost(i),i.quantity),0)/100
+  const totalSaleValue = activeInventory.reduce((sum,i) => sum + stockLineCents(i.salePrice,i.quantity),0)/100
   const extraFor = (i: InventoryItem): number | null => eligibleDeviceCost(i) ? (deviceTotals === null ? null : deviceTotals[i.id] ?? 0) : 0
   const fullCost = (i: InventoryItem): number | null => {
     const extra = extraFor(i)
     return extra === null ? null : inventoryContribution(unitCostTRY(i.purchasePrice, i.purchaseCurrency, rates), extra, i.salePrice).cost
   }
   const fullCostKnown = activeInventory.every(i => i.quantity <= 0 || fullCost(i) !== null)
-  const totalFullCost = fullCostKnown ? activeInventory.reduce((sum,i) => sum + (fullCost(i) ?? 0) * i.quantity,0) : null
-  const totalProfit = totalFullCost === null ? null : totalSaleValue - totalFullCost
+  const totalFullCost = fullCostKnown ? activeInventory.reduce((sum,i) => sum + stockLineCents(fullCost(i) ?? 0,i.quantity),0)/100 : null
+  const totalProfit = totalFullCost === null ? null : (cents(totalSaleValue) - cents(totalFullCost))/100
 
   const updateQuantity = async (id: string, delta: number) => {
     const item = inventory.find(i => i.id === id)
@@ -742,6 +739,12 @@ export default function InventoryPage() {
   }
 
   const handleAddItem = async () => {
+    const generatedCode = (newItem.supplierBarcode || "").trim().toUpperCase()
+    if (/^YT-[0-9A-F]{32}$/.test(generatedCode)) {
+      const {data,error} = await supabase.from("inventory").select("id").ilike("supplier_barcode",generatedCode)
+      if (error || (data || []).some(i => true)) { showToast(error ? "Barkod kontrolü yapılamadı." : "Dahili barkod zaten kayıtlı.", "error"); return }
+    }
+
     if (newItem.maxQuantity != null && (!Number.isInteger(newItem.maxQuantity) || newItem.maxQuantity < 1 || newItem.maxQuantity > 2147483647 || newItem.maxQuantity < (newItem.minQuantity ?? desiredMinQuantity(newItem.category === "__new__" ? (customCategory.trim() || "Diğer") : (newItem.category || "Diğer"), getStockAlertConfig())))) {
       showToast("Maksimum stok hedefi pozitif tam sayı ve minimum stoktan küçük olmamalı.", "error")
       return
@@ -855,6 +858,12 @@ export default function InventoryPage() {
 
   const handleUpdateItem = async () => {
     if (!editingItem) return
+
+    const generatedCode = (editingItem.supplierBarcode || "").trim().toUpperCase()
+    if (/^YT-[0-9A-F]{32}$/.test(generatedCode)) {
+      const {data,error} = await supabase.from("inventory").select("id").ilike("supplier_barcode",generatedCode)
+      if (error || (data || []).some(i => true && i.id !== editingItem.id)) { showToast(error ? "Barkod kontrolü yapılamadı." : "Dahili barkod zaten kayıtlı.", "error"); return }
+    }
 
     if (editingItem.maxQuantity != null && (!Number.isInteger(editingItem.maxQuantity) || editingItem.maxQuantity < 1 || editingItem.maxQuantity > 2147483647 || editingItem.maxQuantity < editingItem.minQuantity)) {
       showToast("Maksimum stok hedefi pozitif tam sayı ve minimum stoktan küçük olmamalı.", "error")
@@ -1213,6 +1222,8 @@ export default function InventoryPage() {
                     <Barcode className="h-4 w-4" />
                   </Button>
                 </div>
+                <Button type="button" variant="outline" size="sm" disabled={!!newItem.supplierBarcode?.trim()} onClick={() => setNewItem({...newItem, supplierBarcode: internalBarcode()})}>Dahili barkod üret</Button>
+                <p className="text-xs text-slate-500">Yalnızca boş alanda üretilebilir. Mevcut kutu barkodu korunur.</p>
                 <p className="text-xs text-slate-500">Mevcut parça kodu veya kutu barkodu.</p>
                 <PartDetailsFields item={newItem} onChange={patch => setNewItem(prev => ({...prev,...patch}))} />
                 <div className="pt-2">
@@ -1485,9 +1496,9 @@ export default function InventoryPage() {
   defs.all = { title: "Tüm Ürünler", rows: inventoryWithPrices.map(i => rowOf(i, `${i.quantity} adet`, stockLevel(i) === "out" ? "text-red-400" : stockLevel(i) === "low" ? "text-amber-400" : "text-white")) }
   defs.low = { title: "Kritik Stoktaki Ürünler (sarı)", rows: criticalItems.map(i => rowOf(i, `${i.quantity}/${i.minQuantity}`, "text-amber-400")) }
   defs.out = { title: "Tükenen Ürünler (stok 0)", rows: outItems.map(i => rowOf(i, "0 adet", "text-red-400")) }
-  defs.cost = { title: "Stok Maliyeti (ürün bazında)", summary: `Alış: ${money(totalPurchaseValue)} • Masraflar dahil: ${totalFullCost === null ? "Doğrulanamadı" : money(totalFullCost)}`, rows: inStock.map(i => rowOf(i, fullCost(i) === null ? "Doğrulanamadı" : money(fullCost(i)! * i.quantity), "text-amber-400")).sort((a, b) => 0) }
-  defs.saleValue = { title: "Stok Satış Değeri (ürün bazında)", summary: `Toplam: ${money(totalSaleValue)}`, rows: inStock.map(i => rowOf(i, money(i.salePrice * i.quantity), "text-emerald-400")) }
-  defs.profit = { title: "Tahmini Kâr (ürün bazında)", summary: `Toplam: ${totalProfit === null ? "Doğrulanamadı" : money(totalProfit)}`, rows: inStock.map(i => rowOf(i, fullCost(i) === null ? "Doğrulanamadı" : money((i.salePrice - fullCost(i)!) * i.quantity), "text-green-400")) }
+  defs.cost = { title: "Stok Maliyeti (ürün bazında)", summary: `Alış: ${money(totalPurchaseValue)} • Masraflar dahil: ${totalFullCost === null ? "Doğrulanamadı" : money(totalFullCost)}`, rows: inStock.map(i => rowOf(i, fullCost(i) === null ? "Doğrulanamadı" : money(stockLineCents(fullCost(i)!,i.quantity)/100), "text-amber-400")).sort((a, b) => 0) }
+  defs.saleValue = { title: "Stok Satış Değeri (ürün bazında)", summary: `Toplam: ${money(totalSaleValue)}`, rows: inStock.map(i => rowOf(i, money(stockLineCents(i.salePrice,i.quantity)/100), "text-emerald-400")) }
+  defs.profit = { title: "Tahmini Kâr (ürün bazında)", summary: `Toplam: ${totalProfit === null ? "Doğrulanamadı" : money(totalProfit)}`, rows: inStock.map(i => rowOf(i, fullCost(i) === null ? "Doğrulanamadı" : money((cents(i.salePrice)-cents(fullCost(i)!))*i.quantity/100), "text-green-400")) }
   const def = statKey ? defs[statKey] : null
   return <StatListDialog open={!!def} onOpenChange={(o) => { if (!o) setStatKey(null) }} title={def?.title || ""} rows={def?.rows || []} summary={def?.summary} />
 })()}
@@ -2158,6 +2169,8 @@ export default function InventoryPage() {
                     <Barcode className="h-4 w-4" />
                   </Button>
                 </div>
+                <Button type="button" variant="outline" size="sm" disabled={!!editingItem.supplierBarcode?.trim()} onClick={() => setEditingItem({...editingItem, supplierBarcode: internalBarcode()})}>Dahili barkod üret</Button>
+                <p className="text-xs text-slate-500">Yalnızca boş alanda üretilebilir. Mevcut kutu barkodu korunur.</p>
                 <p className="text-xs text-slate-500">Mevcut parça kodu veya kutu barkodu.</p>
                 <PartDetailsFields item={editingItem} onChange={patch => setEditingItem(prev => prev ? {...prev,...patch} : prev)} />
                 <div className="pt-2">
