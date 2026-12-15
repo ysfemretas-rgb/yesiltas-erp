@@ -35,6 +35,9 @@ const RESTORE_TABLES: { table: string; order: string; idColumn?: string; conflic
   { table: 'supplier_payments', order: 'created_at' },
   { table: 'stock_movements', order: 'created_at' },
   { table: 'device_purchases', order: 'created_at' },
+  { table: 'purchases', order: 'created_at' },
+  { table: 'purchase_landed_costs', order: 'created_at', idColumn: 'purchase_id', conflictKey: 'purchase_id', appendOnly: true },
+  { table: 'reservation_sale_links_v97', order: 'created_at', idColumn: 'reservation_id', conflictKey: 'reservation_id', appendOnly: true },
   { table: 'products', order: 'created_at' },
   { table: 'cash_counts', order: 'created_at' },
   { table: 'scheduled_payments', order: 'created_at' },
@@ -63,22 +66,7 @@ export async function restoreBackup(file: File): Promise<RestoreReport> {
   if (parsed?.app !== 'yesiltas-erp' || parsed?.format !== 2 || typeof parsed?.tables !== 'object') {
     throw new Error('Bu dosya geri yüklenebilir bir yedek değil. Yalnızca yeni sürümden indirilen yedekler geri yüklenebilir.')
   }
-  const report: RestoreReport = { restored: {}, failed: {} }
-  for (const t of RESTORE_TABLES) {
-    const rows = parsed.tables[t.table]
-    if (!Array.isArray(rows) || rows.length === 0) continue
-    try {
-      for (let i = 0; i < rows.length; i += 200) {
-        const chunk = rows.slice(i, i + 200)
-        const { error } = await supabase.from(t.table).upsert(chunk, { onConflict: t.conflictKey || 'id', ignoreDuplicates: t.appendOnly === true })
-        if (error) throw error
-      }
-      report.restored[t.table] = rows.length
-    } catch (e: any) {
-      report.failed[t.table] = e?.message || 'Bilinmeyen hata'
-    }
-  }
-  return report
+  throw new Error('v98: Tarayıcıdan geri yükleme güvenlik nedeniyle kapalı. Atomik geri yükleme doğrulanana kadar Supabase yönetiminden ayrı ortamda kurtarma testi gerekir.')
 }
 
 export interface CollectResult {
@@ -125,7 +113,7 @@ export async function collectBackupData(): Promise<CollectResult> {
     app: 'yesiltas-erp',
     format: 2,
     exportedAt: new Date().toISOString(),
-    note: 'Bu dosya Ayarlar > Yedekleme > "Yedekten Geri Yükle" ile geri yüklenebilir (kayıtlar birleştirilir, silinen kayıtlar geri gelir, mevcutlar güncellenir). Ayrıca Supabase Dashboard > Database > Backups kullanılabilir.',
+    note: 'JSON veri dışa aktarımıdır; atomik veritabanı yedeği değildir. Tarayıcıdan geri yükleme v98 sürümünde kapalıdır.',
     tables: rawTables,
     data: { company },
   }

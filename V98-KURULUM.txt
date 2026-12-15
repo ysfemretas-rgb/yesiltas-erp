@@ -1,0 +1,5 @@
+v98 SINIRLI GÜVENLİK ÖN SÜRÜMÜ — final değildir.
+Canlıya kurmadan önce SQL ve tam derleme ayrı ortamda doğrulanmalıdır.
+SQL v93–v97 tablolarının mevcut olmasını gerektirir. v98 SQL, v94 denetim RPC erişimini kapatır ve v97 bağlantı tablosuna yönetici okuma izni verir. Mevcut verileri silmez.
+Yedek listesine purchases, purchase_landed_costs ve reservation_sale_links_v97 eklenmiştir. JSON dışa aktarımı atomik yedek değildir; tarayıcı geri yüklemesi kapatılmıştır. Eksik tablo/izin varsa dışa aktarım hata vermelidir. Gerçek kurtarma testi yapılmadı.
+Kalan: stok maliyet aktarımı, POS, rezervasyon satış arayüzü, genel test temizliği, atomik geri yükleme, rol ve eşzamanlılık testleri. v95 isteğinin sonucu araştırılmadı; tekrar engellendi.
