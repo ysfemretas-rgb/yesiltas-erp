@@ -1,5 +1,6 @@
 "use client"
 
+import { supabase } from "@/lib/supabase"
 import { appPrompt, appConfirm } from "@/lib/appDialogs"
 import { fetchPurchases } from "@/lib/purchases"
 import { fetchDevicePurchases } from "@/lib/devicePurchases"
@@ -118,6 +119,7 @@ export default function SalesPage() {
   const [saleDiscountType, setSaleDiscountType] = useState<"amt" | "pct">("amt")
   const [editSaleDiscount, setEditSaleDiscount] = useState("")
   const [maxDiscountPercent, setMaxDiscountPercent] = useState(20)
+  const [serverDiscountLimit, setServerDiscountLimit] = useState<number | null>(null)
   const [minMarginPercent, setMinMarginPercent] = useState(0)
   const [cardCommissionPercent, setCardCommissionPercent] = useState(0)
   const [extraCostInput, setExtraCostInput] = useState("")
@@ -172,6 +174,10 @@ export default function SalesPage() {
     } catch (e) {
       console.error("Şirket ayarları okunamadı:", e)
     }
+
+    supabase.from("sale_discount_policy_v88").select("max_percent").eq("id", 1).single().then(({data,error}) => {
+      if (!error && data && Number.isFinite(Number(data.max_percent))) setServerDiscountLimit(Number(data.max_percent))
+    })
 
     fetchRepairs().then(setRepairsForRisk).catch((e) => console.error("Tamirler yüklenemedi (risk kontrolü için):", e))
 
@@ -263,7 +269,8 @@ export default function SalesPage() {
   const cartListSubtotal = useMemo(() => cart.reduce((sum, item) => sum + (item.listPrice ?? item.price ?? 0) * (item.quantity || 0), 0), [cart])
   const saleDiscountAmount = discountAmount(saleDiscountType, Number(saleDiscount) || 0, cartSubtotal)
   const cartTotal = Math.max(0, cartSubtotal - saleDiscountAmount)
-  const maxCartDiscount = cartListSubtotal * maxDiscountPercent / 100
+  const effectiveDiscountLimit = Math.min(maxDiscountPercent, serverDiscountLimit ?? 0)
+  const maxCartDiscount = cartListSubtotal * effectiveDiscountLimit / 100
   const cartTotalDiscount = Math.max(0, cartListSubtotal - cartSubtotal) + saleDiscountAmount // satır + genel iskonto
 
   const editCartSubtotal = useMemo(() => {
@@ -576,11 +583,12 @@ export default function SalesPage() {
 
   const doCompleteSale = async () => {
     if (!selectedCustomer || cart.length === 0) return
+    if (serverDiscountLimit === null) { showToast("Sunucu iskonto sınırı okunamadı. Sayfayı yenileyin.", "error"); return }
     const customer = customers.find(c => c.id === selectedCustomer)
     if (!customer) return
 
     if (cartTotalDiscount > maxCartDiscount + 0.005) {
-      showToast(`Toplam iskonto (${formatCurrency(cartTotalDiscount)}) izin verilen maksimum %${maxDiscountPercent}'i (${formatCurrency(maxCartDiscount)}) aşıyor.`, "error")
+      showToast(`Toplam iskonto (${formatCurrency(cartTotalDiscount)}) izin verilen maksimum %${effectiveDiscountLimit}'i (${formatCurrency(maxCartDiscount)}) aşıyor.`, "error")
       return
     }
 
@@ -1429,11 +1437,12 @@ Bu işlem geri alınamaz!`))) return
                     </div>
                     {saleDiscountType === "pct" && saleDiscountAmount > 0 && <p className="text-xs text-slate-500">%{saleDiscount} = {formatCurrency(saleDiscountAmount)}</p>}
                     {cartListSubtotal > 0 && (
-                      <p className="text-xs text-slate-500">Toplam iskonto {formatCurrency(cartTotalDiscount)} • Maks. {formatCurrency(maxCartDiscount)} (%{maxDiscountPercent})</p>
+                      <p className="text-xs text-slate-500">Sunucu sınırı: {serverDiscountLimit === null ? "Okunamadı; satış kaydı kapalı" : `%${serverDiscountLimit}`} </p>
+                      <p className="text-xs text-slate-500">Toplam iskonto {formatCurrency(cartTotalDiscount)} • Maks. {formatCurrency(maxCartDiscount)} (%{effectiveDiscountLimit})</p>
                     )}
                   </div>
                   {cartTotalDiscount > maxCartDiscount + 0.005 && (
-                    <p className="text-xs text-red-400">⚠️ İzin verilen maksimum %{maxDiscountPercent}'i aşıyor, kaydedilemez.</p>
+                    <p className="text-xs text-red-400">⚠️ İzin verilen maksimum %{effectiveDiscountLimit}'i aşıyor, kaydedilemez.</p>
                   )}
                   <div className="flex justify-between text-lg font-bold text-white">
                     <span>💰 Toplam Tutar:</span>
@@ -1551,7 +1560,7 @@ Bu işlem geri alınamaz!`))) return
                   )}
                   <Button
                     onClick={handleCompleteSale}
-                    disabled={savingSale || !selectedCustomer || cart.length === 0 || cartTotalDiscount > maxCartDiscount + 0.005}
+                    disabled={serverDiscountLimit === null || savingSale || !selectedCustomer || cart.length === 0 || cartTotalDiscount > maxCartDiscount + 0.005}
                     className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50"
                   >
                     {savingSale ? "⏳ Kaydediliyor..." : <>✅ {paymentMethod === "unpaid" ? "Satışı Kaydet (Ödenmedi)" : "Satışı Tamamla"}</>}
