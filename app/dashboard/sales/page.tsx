@@ -1,6 +1,6 @@
 "use client"
 
-import { parseSaleExpense } from "@/lib/saleExpense"
+import { parseSaleExpense, saleExpenseError } from "@/lib/saleExpense"
 import { supabase } from "@/lib/supabase"
 import { appPrompt, appConfirm } from "@/lib/appDialogs"
 import { fetchPurchases } from "@/lib/purchases"
@@ -302,7 +302,9 @@ export default function SalesPage() {
   const commissionRateValid = Number.isFinite(cardCommissionPercent) && cardCommissionPercent >= 0 && cardCommissionPercent <= 100
   const commissionAmount = commissionRateValid && cardPortion > 0 ? round2((cardPortion * cardCommissionPercent) / 100) : 0
   const extraCostParsed = parseSaleExpense(extraCostInput)
-  const expenseInvalid = !isGiftSale && (extraCostParsed === null || (cardPortion > 0 && !commissionRateValid))
+  const extraCostError = saleExpenseError(extraCostInput)
+  const commissionError = cardPortion > 0 && !commissionRateValid ? "Komisyon oranı 0 ile 100 arasında olmalıdır." : null
+  const expenseInvalid = !isGiftSale && (extraCostParsed === null || commissionError !== null)
   const extraCostTotal = isGiftSale ? 0 : round2(commissionAmount + (extraCostParsed ?? 0))
   const realProfit = isGiftSale ? -cartCost : round2(cartTotal - cartCost - extraCostTotal)
   // Düşük marj kontrolü (maliyeti bilinmeyen sepette yapılmaz)
@@ -604,7 +606,7 @@ export default function SalesPage() {
 
   const doCompleteSale = async () => {
     if (!selectedCustomer || cart.length === 0) return
-    if (expenseInvalid) { showToast("Ek maliyet veya kart komisyon oranı geçersiz.", "error"); return }
+    if (expenseInvalid) { showToast(extraCostError || commissionError || "Geçersiz ek maliyet.", "error"); return }
     if (serverDiscountLimit === null) { showToast("Sunucu iskonto sınırı okunamadı. Sayfayı yenileyin.", "error"); return }
     const customer = customers.find(c => c.id === selectedCustomer)
     if (!customer) return
@@ -1575,7 +1577,8 @@ Bu işlem geri alınamaz!`))) return
                         <Input type="text" inputMode="decimal" placeholder="0" value={extraCostInput} onChange={(e) => setExtraCostInput(e.target.value)} className="bg-slate-900 border-slate-600 text-white" />
                         <Input placeholder="Not (ops.)" value={extraCostNoteInput} onChange={(e) => setExtraCostNoteInput(e.target.value)} className="bg-slate-900 border-slate-600 text-white col-span-2" />
                       </div>
-                      {expenseInvalid && <p role="alert" className="text-xs text-red-400">Ek maliyet negatif olamaz; komisyon oranı 0–100 arasında olmalıdır.</p>}
+                      {extraCostError && <p role="alert" className="text-xs text-red-400">{extraCostError}</p>}
+                      {commissionError && <p role="alert" className="text-xs text-red-400">{commissionError}</p>}
                       {cardPortion > 0 && commissionRateValid && <p className="text-xs text-slate-400">Kart tutarı: {formatCurrency(cardPortion)} · Komisyon (%{cardCommissionPercent}): {formatCurrency(commissionAmount)} · Komisyon sonrası kart tutarı: {formatCurrency(round2(cardPortion - commissionAmount))}</p>}
                       {cardPortion > 0 && <p className="text-xs text-slate-500">Komisyon satış katkısından düşülür. Ayrı POS kasa gideri otomatik oluşturulmaz.</p>}
                       {cartCost > 0 && <p className="text-xs text-slate-400">Kayıtlı maliyetlere göre tahmini katkı: <span className={realProfit >= 0 ? "text-emerald-400" : "text-red-400"}>{formatCurrency(realProfit)}</span> (maliyet {formatCurrency(cartCost)}{extraCostTotal > 0 ? ` + ek maliyet ${formatCurrency(extraCostTotal)}` : ""})</p>}
