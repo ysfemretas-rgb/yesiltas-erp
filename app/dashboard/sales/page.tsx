@@ -110,6 +110,7 @@ export default function SalesPage() {
   const [products, setProducts] = useState<InventoryItem[]>([])
   const [customers, setCustomers] = useState<Customer[]>([])
   const [sales, setSales] = useState<Sale[]>([])
+  const [deviceCostTotals, setDeviceCostTotals] = useState<Record<string, number> | null>(null)
   const [cart, setCart] = useState<SaleItem[]>([])
   const [selectedCustomer, setSelectedCustomer] = useState<string>("")
 
@@ -421,8 +422,13 @@ export default function SalesPage() {
     if (failedNames.length > 0) throw new Error(`Stok güncellenemedi: ${failedNames.join(", ")}`)
   }
 
+  const eligibleDeviceCost = (product: InventoryItem) => product.category === "İkinci El" && product.purchaseCurrency === "TRY" && !!product.imei?.trim()
   const addToCart = (product: InventoryItem, quantity: number = 1) => {
     if (!product || quantity < 1) return
+    if (eligibleDeviceCost(product) && (deviceCostTotals === null || !Number.isFinite(deviceCostTotals[product.id] ?? 0))) {
+      showToast("Cihaz maliyetleri henüz doğrulanmadı.", "error")
+      return
+    }
     const existing = cart.find(item => item.productId === product.id)
     const nextQty = (existing?.quantity || 0) + quantity
     if (nextQty > product.quantity) {
@@ -434,7 +440,7 @@ export default function SalesPage() {
         item.productId === product.id ? { ...item, quantity: nextQty } : item
       ))
     } else {
-      setCart([...cart, { productId: product.id, name: product.name, price: product.salePrice, listPrice: product.salePrice, purchasePrice: purchaseInTRY(product), quantity, ...(expertiseFor(product) ? { note: expertiseFor(product) } : {}) }])
+      setCart([...cart, { productId: product.id, name: product.name, price: product.salePrice, listPrice: product.salePrice, purchasePrice: round2(purchaseInTRY(product) + (eligibleDeviceCost(product) ? (deviceCostTotals?.[product.id] ?? 0) : 0)), quantity, ...(expertiseFor(product) ? { note: expertiseFor(product) } : {}) }])
     }
   }
 
@@ -561,7 +567,18 @@ export default function SalesPage() {
 
   // Satış penceresi her açıldığında güncel stok çekilir (ekrandaki sayı eski kalmasın)
   useEffect(() => {
-    if (showNewSale) fetchSelectableInventory().then(setProducts).catch((e) => console.error("Stok yenilenemedi:", e))
+    if (!showNewSale) return
+    let active = true
+    setDeviceCostTotals(null)
+    fetchSelectableInventory().then(data => { if (active) setProducts(data) }).catch(console.error)
+    supabase.rpc("v89_device_cost_totals").then(({ data, error }) => {
+      if (!active) return
+      if (error || !Array.isArray(data)) { showToast("Cihaz maliyetleri okunamadı. İkinci el cihaz satışı için pencereyi yeniden açın.", "error"); return }
+      const totals: Record<string, number> = {}
+      for (const row of data) totals[String(row.product_id)] = Number(row.total)
+      setDeviceCostTotals(totals)
+    })
+    return () => { active = false }
   }, [showNewSale])
 
   // Çift dokunma koruması: "Satışı Tamamla"ya iki kez basılırsa (telefonda yavaş bağlantıda sık olur)
@@ -1162,7 +1179,7 @@ Bu işlem geri alınamaz!`))) return
             return
           }
           addToCart(found, 1)
-          showToast(`Sepete eklendi: ${found.name} (${found.productCode})`, "success")
+
         }}
       />
 
@@ -1554,7 +1571,7 @@ Bu işlem geri alınamaz!`))) return
                         <Input placeholder="Not (ops.)" value={extraCostNoteInput} onChange={(e) => setExtraCostNoteInput(e.target.value)} className="bg-slate-900 border-slate-600 text-white col-span-2" />
                       </div>
                       {commissionAmount > 0 && <p className="text-xs text-slate-500">Kart komisyonu (%{cardCommissionPercent}): {formatCurrency(commissionAmount)} otomatik eklenir.</p>}
-                      {cartCost > 0 && <p className="text-xs text-slate-400">Tahmini gerçek kâr: <span className={realProfit >= 0 ? "text-emerald-400" : "text-red-400"}>{formatCurrency(realProfit)}</span> (maliyet {formatCurrency(cartCost)}{extraCostTotal > 0 ? ` + ek maliyet ${formatCurrency(extraCostTotal)}` : ""})</p>}
+                      {cartCost > 0 && <p className="text-xs text-slate-400">Kayıtlı maliyetlere göre tahmini katkı: <span className={realProfit >= 0 ? "text-emerald-400" : "text-red-400"}>{formatCurrency(realProfit)}</span> (maliyet {formatCurrency(cartCost)}{extraCostTotal > 0 ? ` + ek maliyet ${formatCurrency(extraCostTotal)}` : ""})</p>}
                     </div>
                   )}
                   {remaining > 0 && paymentMethod !== "partial" && !isSplit && (
