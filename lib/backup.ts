@@ -66,7 +66,7 @@ export async function restoreBackup(file: File): Promise<RestoreReport> {
   if (parsed?.app !== 'yesiltas-erp' || parsed?.format !== 2 || typeof parsed?.tables !== 'object') {
     throw new Error('Bu dosya geri yüklenebilir bir yedek değil. Yalnızca yeni sürümden indirilen yedekler geri yüklenebilir.')
   }
-  throw new Error('v98: Tarayıcıdan geri yükleme güvenlik nedeniyle kapalı. Atomik geri yükleme doğrulanana kadar Supabase yönetiminden ayrı ortamda kurtarma testi gerekir.')
+  throw new Error('v99: Tarayıcıdan geri yükleme güvenlik nedeniyle kapalı. Atomik geri yükleme doğrulanana kadar Supabase yönetiminden ayrı ortamda kurtarma testi gerekir.')
 }
 
 export interface CollectResult {
@@ -113,7 +113,7 @@ export async function collectBackupData(): Promise<CollectResult> {
     app: 'yesiltas-erp',
     format: 2,
     exportedAt: new Date().toISOString(),
-    note: 'JSON veri dışa aktarımıdır; atomik veritabanı yedeği değildir. Tarayıcıdan geri yükleme v98 sürümünde kapalıdır.',
+    note: 'JSON veri dışa aktarımıdır; atomik veritabanı yedeği değildir. Tarayıcıdan geri yükleme v99 sürümünde kapalıdır.',
     tables: rawTables,
     data: { company },
   }
