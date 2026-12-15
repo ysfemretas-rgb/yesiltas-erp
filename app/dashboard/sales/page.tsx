@@ -1,5 +1,6 @@
 "use client"
 
+import { eligibleDeviceCost } from "@/lib/deviceCostEligibility"
 import { parseSaleExpense, saleExpenseError } from "@/lib/saleExpense"
 import { supabase, fetchAllRows } from "@/lib/supabase"
 import { appPrompt, appConfirm } from "@/lib/appDialogs"
@@ -442,7 +443,6 @@ export default function SalesPage() {
     const p = products.find(x => x.id === i.productId)
     return !p || cart.filter(x => x.productId === i.productId).reduce((n,x) => n+x.quantity,0) > sellable(p)
   })
-  const eligibleDeviceCost = (product: InventoryItem) => product.category === "İkinci El" && product.purchaseCurrency === "TRY" && !!product.imei?.trim()
   const addToCart = async (product: InventoryItem, quantity: number = 1) => {
     if (!product || !Number.isSafeInteger(quantity) || quantity < 1 || addingRef.current) return
     addingRef.current = true
