@@ -1,0 +1,3 @@
+Yeşiltaş ERP v86 — sınırlı stok hedefi güncellemesi
+Mevcut inventory.max_stock sütunu kullanılır. SQL değişikliği yok. Önce Supabase şemasında bu sütunun mevcut olduğunu ve 0 değerini kabul ettiğini salt okunur kontrol edin. Eski pozitif max_stock değerleri hedef olarak okunur; 0 veya NULL sınırsızdır. Mevcut veriler otomatik değiştirilmez. Ayrı test ortamında yeni ürün ve düzenleme kaydı doğrulanmadan canlı kullanım önerilmez.
+app, lib, public klasörlerini v85 üzerine kopyalayın, Commit/Push yapın. Tam derleme doğrulanmadı.

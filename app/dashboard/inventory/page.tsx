@@ -496,7 +496,7 @@ export default function InventoryPage() {
       item.productCode ? `🔖 *Ürün kodumuz:* ${item.productCode}` : "",
       item.supplierBarcode ? `🔢 *Sizdeki kod/barkod:* ${item.supplierBarcode}` : "",
       `📉 *Mevcut stoğumuz:* ${item.quantity} adet (en az ${item.minQuantity} olmalı)`,
-      `🛒 *İstenen miktar:* yaklaşık ${suggestedOrderQuantity(item.quantity, item.minQuantity, Math.max(2, orderMultiplier))} adet`,
+      `🛒 *İstenen miktar:* yaklaşık ${suggestedOrderQuantity(item.quantity, item.minQuantity, Math.max(2, orderMultiplier), item.maxQuantity)} adet`,
       "",
       "Lütfen şunları bildirir misiniz?",
       "1️⃣ Bu ürün elinizde var mı?",
@@ -544,6 +544,7 @@ export default function InventoryPage() {
       "Kategori": i.category,
       "Stok": i.quantity,
       "Min. Stok": i.minQuantity,
+      "Maks. Stok Hedefi": i.maxQuantity ?? "",
       "Alış Fiyatı": i.purchasePrice,
       "Para Birimi": i.purchaseCurrency,
       "Kâr Marjı (%)": i.profitMargin,
@@ -587,7 +588,7 @@ export default function InventoryPage() {
 
   // Kritik stoktaki ürünleri tedarikçiye göre gruplar (sipariş listesi)
   const orderGroups = () => {
-    const low = lowStockItems.filter(i => suggestedOrderQuantity(i.quantity, i.minQuantity, orderMultiplier) > 0)
+    const low = lowStockItems.filter(i => suggestedOrderQuantity(i.quantity, i.minQuantity, orderMultiplier, i.maxQuantity) > 0)
     const map = new Map<string, InventoryItem[]>()
     low.forEach(i => {
       const key = i.supplier || "Tedarikçi seçilmemiş"
@@ -596,7 +597,7 @@ export default function InventoryPage() {
     return Array.from(map.entries()).map(([name, items]) => ({
       name,
       supplier: suppliers.find(s => s.name === name),
-      items: items.map(i => ({ item: i, suggest: suggestedOrderQuantity(i.quantity, i.minQuantity, orderMultiplier) })),
+      items: items.map(i => ({ item: i, suggest: suggestedOrderQuantity(i.quantity, i.minQuantity, orderMultiplier, i.maxQuantity) })),
     }))
   }
 
@@ -707,6 +708,11 @@ export default function InventoryPage() {
   }
 
   const handleAddItem = async () => {
+    if (newItem.maxQuantity != null && (!Number.isInteger(newItem.maxQuantity) || newItem.maxQuantity < 1 || newItem.maxQuantity > 2147483647 || newItem.maxQuantity < (newItem.minQuantity ?? desiredMinQuantity(newItem.category === "__new__" ? (customCategory.trim() || "Diğer") : (newItem.category || "Diğer"), getStockAlertConfig())))) {
+      showToast("Maksimum stok hedefi pozitif tam sayı ve minimum stoktan küçük olmamalı.", "error")
+      return
+    }
+
     if (isFallback && (newItem.purchaseCurrency === "USD" || newItem.purchaseCurrency === "EUR")) {
       showToast("Güncel döviz kuru alınamadı; dövizli ürün şu an kaydedilemez. Bağlantıyı kontrol edip tekrar deneyin.", "error")
       return
@@ -735,6 +741,7 @@ export default function InventoryPage() {
         category: newItem.category === "__new__" ? (customCategory.trim() || "Diğer") : (newItem.category || "Diğer"),
         quantity: Number(newItem.quantity) || 0,
         minQuantity: newItem.minQuantity === undefined || newItem.minQuantity === null ? desiredMinQuantity(newItem.category === "__new__" ? (customCategory.trim() || "Diğer") : (newItem.category || "Diğer"), getStockAlertConfig()) : (Number(newItem.minQuantity) || 0),
+        maxQuantity: newItem.maxQuantity ?? null,
         purchasePrice: Number(newItem.purchasePrice) || 0,
         purchaseCurrency: newItem.purchaseCurrency || "TRY",
         profitMargin: Number(newItem.profitMargin) || 0,
@@ -814,6 +821,11 @@ export default function InventoryPage() {
 
   const handleUpdateItem = async () => {
     if (!editingItem) return
+
+    if (editingItem.maxQuantity != null && (!Number.isInteger(editingItem.maxQuantity) || editingItem.maxQuantity < 1 || editingItem.maxQuantity > 2147483647 || editingItem.maxQuantity < editingItem.minQuantity)) {
+      showToast("Maksimum stok hedefi pozitif tam sayı ve minimum stoktan küçük olmamalı.", "error")
+      return
+    }
     if (isFallback && (editingItem.purchaseCurrency === "USD" || editingItem.purchaseCurrency === "EUR")) {
       showToast("Güncel döviz kuru alınamadı; dövizli ürün şu an güncellenemez. Bağlantıyı kontrol edip tekrar deneyin.", "error")
       return
@@ -1118,6 +1130,14 @@ export default function InventoryPage() {
                     onChange={(e) => setNewItem({ ...newItem, minQuantity: e.target.value === "" ? undefined : Number(e.target.value) })}
                     className="bg-slate-800 border-slate-600 text-white"
                   />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-slate-300">Maks. Stok Hedefi</label>
+                  <Input type="number" inputMode="numeric" min={1} step={1} data-allow-empty
+                    value={newItem.maxQuantity ?? ""} placeholder="Boş = sınır yok"
+                    onChange={(e) => setNewItem({ ...newItem, maxQuantity: e.target.value === "" ? null : Number(e.target.value) })}
+                    className="bg-slate-800 border-slate-600 text-white" />
+                  <p className="text-xs text-slate-400">Sipariş önerisini sınırlar; fiziksel stok girişini engellemez.</p>
                 </div>
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-slate-300">Raf / Çekmece</label>
@@ -2173,6 +2193,14 @@ export default function InventoryPage() {
                     onChange={(e) => setEditingItem({ ...editingItem, minQuantity: Number(e.target.value) })}
                     className="bg-slate-800 border-slate-600 text-white"
                   />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-slate-300">Maks. Stok Hedefi</label>
+                  <Input type="number" inputMode="numeric" min={1} step={1} data-allow-empty
+                    value={editingItem.maxQuantity ?? ""} placeholder="Boş = sınır yok"
+                    onChange={(e) => setEditingItem({ ...editingItem, maxQuantity: e.target.value === "" ? null : Number(e.target.value) })}
+                    className="bg-slate-800 border-slate-600 text-white" />
+                  <p className="text-xs text-slate-400">Sipariş önerisini sınırlar; fiziksel stok girişini engellemez.</p>
                 </div>
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-slate-300">Raf / Çekmece</label>

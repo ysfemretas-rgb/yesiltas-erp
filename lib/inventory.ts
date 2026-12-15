@@ -17,6 +17,7 @@ export interface InventoryItem {
   category: string
   quantity: number
   minQuantity: number
+  maxQuantity?: number | null
   purchasePrice: number
   purchaseCurrency: "TRY" | "USD" | "EUR"
   profitMargin: number
@@ -45,6 +46,7 @@ function fromRow(row: any): InventoryItem {
     category: row.category ?? "",
     quantity: row.quantity ?? 0,
     minQuantity: row.min_stock ?? 0,
+    maxQuantity: Number(row.max_stock) > 0 ? Number(row.max_stock) : null,
     purchasePrice: Number(row.purchase_price) || 0,
     purchaseCurrency: (row.purchase_currency as InventoryItem["purchaseCurrency"]) ?? "TRY",
     profitMargin: Number(row.profit_margin) || 0,
@@ -70,6 +72,7 @@ function toRow(i: Partial<InventoryItem>) {
   if (i.category !== undefined) row.category = i.category
   if (i.quantity !== undefined) row.quantity = i.quantity
   if (i.minQuantity !== undefined) row.min_stock = i.minQuantity
+  if (i.maxQuantity !== undefined) row.max_stock = i.maxQuantity ?? 0
   if (i.purchasePrice !== undefined) row.purchase_price = i.purchasePrice
   if (i.purchaseCurrency !== undefined) row.purchase_currency = i.purchaseCurrency
   if (i.profitMargin !== undefined) row.profit_margin = i.profitMargin
