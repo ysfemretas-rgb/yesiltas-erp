@@ -242,7 +242,7 @@ export default function FixedAssetsPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
         <Card onClick={() => setStatKey("all")} className="cursor-pointer hover:border-slate-500 transition-colors bg-slate-900 border-slate-700">
           <CardContent className="p-4">
             <div className="text-xs text-slate-400">Toplam Kalem</div>
@@ -251,12 +251,12 @@ export default function FixedAssetsPage() {
         </Card>
         <Card onClick={() => setStatKey("value")} className="cursor-pointer hover:border-slate-500 transition-colors bg-slate-900 border-slate-700">
           <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
+            <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+              <div className="min-w-0">
                 <div className="text-xs text-slate-400">Toplam Değer (TL)</div>
-                <div className="text-2xl font-bold text-emerald-400">{formatCurrency(totalValueTRY)}</div>
+                <div className="text-xl sm:text-2xl font-bold text-emerald-400 break-all">{formatCurrency(totalValueTRY)}</div>
               </div>
-              <Button size="icon" variant="outline" onClick={(e) => { e.stopPropagation(); fetchRates() }} disabled={isLoadingRates} className="text-slate-400">
+              <Button size="icon" variant="outline" onClick={(e) => { e.stopPropagation(); fetchRates() }} disabled={isLoadingRates} className="text-slate-400 shrink-0">
                 <RefreshCw className={`h-4 w-4 ${isLoadingRates ? "animate-spin" : ""}`} />
               </Button>
             </div>

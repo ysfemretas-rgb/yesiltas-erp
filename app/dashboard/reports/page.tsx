@@ -448,7 +448,7 @@ export default function ReportsPage() {
         ["Toplam Satış", data.ozet.toplamSatis],
         [],
         ["Aylık Rapor"],
-        ["Ay", "Gelir", "Gider", "Kâr", "Tamir", "Satış"],
+        ["Ay", "Gelir", "Gider", "Net kasa hareketi", "Tamir", "Satış"],
         ...data.aylikRapor.map(m => [m.month, m.gelir, m.gider, m.kar, m.tamir, m.satis]),
         [],
         ["En Çok Yapılan Hizmetler"],
@@ -514,7 +514,7 @@ export default function ReportsPage() {
               ["Toplam Satış", String(data.ozet.toplamSatis)],
             ])}
             ${rows("Aylık Rapor", [
-              ["Ay", "Gelir", "Gider", "Kâr", "Tamir", "Satış"],
+              ["Ay", "Gelir", "Gider", "Net kasa hareketi", "Tamir", "Satış"],
               ...data.aylikRapor.map(m => [m.month, formatCurrency(m.gelir), formatCurrency(m.gider), formatCurrency(m.kar), String(m.tamir), String(m.satis)])
             ])}
             ${rows("En Çok Yapılan Hizmetler", [
@@ -841,7 +841,7 @@ export default function ReportsPage() {
                     {realProfit.customerDiscount > 0 && <div className="flex justify-between"><span className="text-slate-500">Müşteriye verilen tahsilat indirimi (cirodan zaten düşük)</span><span className="text-slate-400">₺{realProfit.customerDiscount.toLocaleString("tr-TR")}</span></div>}
                   </div>
                 )}
-                {filteredSales.some(s => s.missingCost) && <p className="text-xs text-amber-400">Maliyeti eksik satış: {filteredSales.filter(s => s.missingCost).length}. Toplam katkı kesin değildir.</p>}
+                <p className="text-xs text-amber-400">Maliyeti eksik olarak tespit edilen satış: {filteredSales.filter(s => s.missingCost).length} / {filteredSales.length}. {filteredSales.some(s => s.missingCost) ? "Toplam katkı kesin değildir." : "Bu kontrol kayıtlı satış kalemleriyle sınırlıdır."}</p>
                 <p className="text-xs text-slate-500">Satış kârı + tamir kârı + alınan indirim. Kira, maaş gibi sabit giderler dahil değildir. Eski satışlarda maliyet kaydı yoksa kâr olduğundan yüksek görünebilir.</p>
               </div>
             </div>
@@ -862,7 +862,7 @@ export default function ReportsPage() {
             {/* Aylık Grafik */}
             <Card className="bg-slate-800 border-slate-700">
               <CardHeader>
-                <CardTitle className="text-white">Aylık Gelir - Gider - Kâr</CardTitle>
+                <CardTitle className="text-white">Aylık Gelir - Gider - Net Kasa Hareketi</CardTitle>
               </CardHeader>
               <CardContent>
                 {monthlyData.length > 0 ? (
@@ -877,7 +877,7 @@ export default function ReportsPage() {
                       />
                       <Bar dataKey="gelir" fill="#10b981" name="Gelir" />
                       <Bar dataKey="gider" fill="#ef4444" name="Gider" />
-                      <Bar dataKey="kar" fill="#3b82f6" name="Kâr" />
+                      <Bar dataKey="kar" fill="#3b82f6" name="Net kasa hareketi" />
                     </BarChart>
                   </ResponsiveContainer>
                 ) : (

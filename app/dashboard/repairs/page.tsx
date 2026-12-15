@@ -1177,7 +1177,7 @@ function RepairsPageContent() {
                         value={customerName} 
                         onChange={(e) => setCustomerName(e.target.value)} 
                         className="bg-slate-800 border-slate-600 text-white"
-                        placeholder="Orn: Ahmet Yilmaz"
+                        placeholder="Örn: Ahmet Yılmaz"
                       />
                     </div>
                     <div className="space-y-1">
@@ -1251,7 +1251,7 @@ function RepairsPageContent() {
                   {device === "Telefon" || device === "Tablet" ? (
                     <SearchPicker options={PHONE_BRANDS} value={brand} onChange={(v) => { setBrand(v); if (v !== brand) setModel("") }} placeholder="Marka seçin ya da yazın (Apple, Samsung...)" />
                   ) : (
-                    <Input value={brand} onChange={(e) => setBrand(e.target.value)} className="bg-slate-800 border-slate-600 text-white" placeholder="Orn: Lenovo" />
+                    <Input value={brand} onChange={(e) => setBrand(e.target.value)} className="bg-slate-800 border-slate-600 text-white" placeholder="Örn: Lenovo" />
                   )}
                 </div>
               </div>
@@ -1261,7 +1261,7 @@ function RepairsPageContent() {
                 {(device === "Telefon" || device === "Tablet") && (PHONE_CATALOG[brand] || []).length > 0 ? (
                   <SearchPicker options={PHONE_CATALOG[brand] || []} value={model} onChange={setModel} placeholder="Model seçin ya da yazın" />
                 ) : (
-                  <Input value={model} onChange={(e) => setModel(e.target.value)} className="bg-slate-800 border-slate-600 text-white" placeholder="Orn: iPhone 14 Pro" />
+                  <Input value={model} onChange={(e) => setModel(e.target.value)} className="bg-slate-800 border-slate-600 text-white" placeholder="Örn: iPhone 14 Pro" />
                 )}
               </div>
               {formWarranty && (
@@ -1427,7 +1427,7 @@ function RepairsPageContent() {
                 {paymentType === "partial" && (
                   <div className="space-y-2">
                     <Label className="text-slate-300">Alınan Tutar (TL)</Label>
-                    <Input type="number" value={paidAmount} onChange={(e) => setPaidAmount(e.target.value)} className="bg-slate-800 border-slate-600 text-white" placeholder="Orn: 2000" />
+                    <Input type="number" value={paidAmount} onChange={(e) => setPaidAmount(e.target.value)} className="bg-slate-800 border-slate-600 text-white" placeholder="Örn: 2000" />
                   </div>
                 )}
               </div>
