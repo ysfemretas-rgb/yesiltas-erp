@@ -15,6 +15,7 @@ import { Toast, useToast } from "@/components/toast"
 import { usePageAccess } from "@/hooks/usePageAccess"
 import { useIsManager } from "@/hooks/useIsManager"
 import { Repair, RepairPart, fetchRepairs, createRepair, updateRepair, deleteRepair, changeRepairParts } from "@/lib/repairs"
+import { repairFeeError, parseRepairFee } from "@/lib/repairFee"
 import { partFeeChange, savedPartValue, roundMoney } from "@/lib/repairPartPricing"
 import { InventoryItem, fetchSelectableInventory } from "@/lib/inventory"
 import { fetchStaff, StaffMember } from "@/lib/staff"
@@ -113,6 +114,8 @@ function RepairsPageContent() {
   const [issue, setIssue] = useState("")
   const [imei, setImei] = useState("")
   const [cost, setCost] = useState("")
+  const feeError = repairFeeError(cost)
+  const feeValue = parseRepairFee(cost)
   const [laborCost, setLaborCost] = useState("")
   const laborCostInvalid = laborCost.trim() !== "" && (!/^\d+(?:[.,]\d{1,2})?$/.test(laborCost.trim()) || !Number.isFinite(Number(laborCost.replace(",", "."))) || Number(laborCost.replace(",", ".")) > 9999999999)
   const partBusy = useRef(false)
@@ -454,7 +457,8 @@ function RepairsPageContent() {
     if (partBusy.current || !validateForm()) return
 
     if (laborCostInvalid) { showToast("İşçilik maliyeti geçersiz.", "error"); return }
-    const costNum = parseFloat(cost) || 0
+    const costNum = parseRepairFee(cost)
+    if (costNum === null) { showToast(repairFeeError(cost) || "Geçersiz ücret.", "error"); return }
     const discountNum = parseFloat(discount) || 0
     if (!Number.isFinite(costNum) || costNum < 0 || discountNum < 0) { showToast("Ücret ve iskonto negatif veya geçersiz olamaz.", "error"); return }
     const maxAllowedDiscount = Math.min(costNum, costNum * maxDiscountPercent / 100)
@@ -557,7 +561,8 @@ function RepairsPageContent() {
     }
 
     if (laborCostInvalid) { showToast("İşçilik maliyeti geçersiz.", "error"); return }
-    const costNum = cost.trim() === "" ? selectedRepair.cost + (selectedRepair.discount || 0) : Number(cost)
+    const costNum = parseRepairFee(cost)
+    if (costNum === null) { showToast(repairFeeError(cost) || "Geçersiz ücret.", "error"); return }
     const discountNum = parseFloat(discount) || 0
     if (!Number.isFinite(costNum) || costNum < 0 || discountNum < 0) { showToast("Ücret ve iskonto negatif veya geçersiz olamaz.", "error"); return }
     const maxAllowedDiscount = Math.min(costNum, Math.max(selectedRepair.discount, costNum * maxDiscountPercent / 100))
@@ -819,7 +824,7 @@ function RepairsPageContent() {
       return
     }
     setFormParts(prev => [...prev, { productId: product.id, name: product.name, quantity: qty, unitCost: costInTRY(product), salePrice: product.salePrice }])
-    if (customPrice || !costAuto) setCost(String(partFeeChange(Number(cost) || 0, product.salePrice * qty, 0, 0, false).gross))
+    if (customPrice || !costAuto) setCost(String(partFeeChange(feeValue ?? 0, product.salePrice * qty, 0, 0, false).gross))
     setFormPartId("")
     setFormPartQty("1")
   }
@@ -833,7 +838,7 @@ function RepairsPageContent() {
       const price = partFeeChange(r.cost + r.discount, delta, r.discount, r.paid, r.paymentType === "gift")
       const nextType = r.paymentType === "gift" ? "gift" : price.remaining > 0 ? (r.paid > 0 ? "partial" : "unpaid") : price.remaining < 0 ? "partial" : r.paymentType
       const updated = await changeRepairParts(r, { parts: nextParts, partsCost: sumPartsCost(nextParts), cost: price.cost, discount: price.discount, remaining: price.remaining, paymentType: nextType })
-      const draft = partFeeChange(cost.trim() === "" ? r.cost + r.discount : Number(cost), delta, Number(discount) || 0, Number(paidAmount) || 0, paymentType === "gift")
+      const draft = partFeeChange(feeValue ?? (r.cost + r.discount), delta, Number(discount) || 0, Number(paidAmount) || 0, paymentType === "gift")
       setCost(String(draft.gross))
       setDiscount(String(draft.discount))
       if (paymentType === r.paymentType) setPaymentType(updated.paymentType)
@@ -1284,7 +1289,7 @@ function RepairsPageContent() {
                   <Label className="text-slate-300 flex items-center gap-2"><PackageIcon className="h-4 w-4" />Kullanılacak Parçalar</Label>
                   <div className="flex rounded-md overflow-hidden border border-slate-600">
                     {(["known", "unknown"] as const).map((m) => (
-                      <button key={m} type="button" onClick={() => { if (m === "unknown" && formParts.length) { if (customPrice || !costAuto) setCost(String(partFeeChange(Number(cost) || 0, -partsSaleTotal, 0, 0, false).gross)); setFormParts([]) } setPartsMode(m) }} className={`px-3 py-1 text-sm ${partsMode === m ? "bg-emerald-600 text-white" : "bg-slate-800 text-slate-300"}`}>{m === "known" ? "Parça belli" : "Belirsiz"}</button>
+                      <button key={m} type="button" onClick={() => { if (m === "unknown" && formParts.length) { if (customPrice || !costAuto) setCost(String(partFeeChange(feeValue ?? 0, -partsSaleTotal, 0, 0, false).gross)); setFormParts([]) } setPartsMode(m) }} className={`px-3 py-1 text-sm ${partsMode === m ? "bg-emerald-600 text-white" : "bg-slate-800 text-slate-300"}`}>{m === "known" ? "Parça belli" : "Belirsiz"}</button>
                     ))}
                   </div>
                 </div>
@@ -1298,7 +1303,7 @@ function RepairsPageContent() {
                         <span className="text-white truncate">{p.name} <span className="text-slate-500">x{p.quantity}</span></span>
                         <span className="flex items-center gap-2 shrink-0">
                           <span className="text-emerald-300">{formatCurrency(p.salePrice * p.quantity)}</span>
-                          <Button type="button" size="icon" variant="outline" className="h-6 w-6 text-red-400" onClick={() => { setFormParts(prev => prev.filter((_, idx) => idx !== i)); if (customPrice || !costAuto) setCost(String(partFeeChange(Number(cost) || 0, -p.salePrice * p.quantity, 0, 0, false).gross)) }}><TrashIcon className="h-3 w-3" /></Button>
+                          <Button type="button" size="icon" variant="outline" className="h-6 w-6 text-red-400" onClick={() => { setFormParts(prev => prev.filter((_, idx) => idx !== i)); if (customPrice || !costAuto) setCost(String(partFeeChange(feeValue ?? 0, -p.salePrice * p.quantity, 0, 0, false).gross)) }}><TrashIcon className="h-3 w-3" /></Button>
                         </span>
                       </div>
                     ))}
@@ -1375,24 +1380,25 @@ function RepairsPageContent() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label className="text-slate-300">Ücret (TL)</Label>
-                  <Input type="number" value={cost} onChange={(e) => { setCost(e.target.value); setCostAuto(false) }} className="bg-slate-800 border-slate-600 text-white" placeholder="Örn: 4500" />
+                  <Input type="text" inputMode="decimal" aria-invalid={feeError !== null} value={cost} onChange={(e) => { setCost(e.target.value); setCostAuto(false) }} className={`bg-slate-800 text-white ${feeError ? "border-red-500" : "border-slate-600"}`} placeholder="Örn: 4500" />
+                  {feeError && <p role="alert" className="text-xs text-red-400">{feeError}</p>}
                 </div>
                 <div className="space-y-2">
                   <Label className="text-slate-300">İskonto (TL)</Label>
                   <Input type="number" value={discount} onChange={(e) => setDiscount(e.target.value)} className="bg-slate-800 border-slate-600 text-white" placeholder="0" />
                   {cost && (
-                    <p className="text-xs text-slate-500">Maks. {formatCurrency((parseFloat(cost) || 0) * maxDiscountPercent / 100)} (%{maxDiscountPercent})</p>
+                    <p className="text-xs text-slate-500">Maks. {formatCurrency((feeValue ?? 0) * maxDiscountPercent / 100)} (%{maxDiscountPercent})</p>
                   )}
                 </div>
               </div>
 
               <div className="space-y-2"><Label className="text-slate-300">İşçilik maliyeti (TL)</Label><Input type="text" inputMode="decimal" value={laborCost} onChange={e => setLaborCost(e.target.value)} aria-invalid={laborCostInvalid} className={`bg-slate-800 text-white ${laborCostInvalid ? "border-red-500" : "border-slate-600"}`} placeholder="Boş = bilinmiyor" />{laborCostInvalid && <p role="alert" className="text-xs text-red-400">İşçilik maliyeti 0 ile 9.999.999.999 TL arasında, en fazla iki ondalık basamaklı olmalıdır.</p>}<p className="text-xs text-slate-400">Müşteri ücretini ve kasayı değiştirmez. 0 = maliyet yok.</p></div>
               {discount && parseFloat(discount) > 0 && (
-                <div className={`rounded-lg border p-3 text-sm ${parseFloat(discount) > (parseFloat(cost) || 0) * maxDiscountPercent / 100 ? "border-red-500/30 bg-red-500/10" : "border-blue-500/30 bg-blue-500/10"}`}>
-                  {parseFloat(discount) > (parseFloat(cost) || 0) * maxDiscountPercent / 100 ? (
+                <div className={`rounded-lg border p-3 text-sm ${parseFloat(discount) > (feeValue ?? 0) * maxDiscountPercent / 100 ? "border-red-500/30 bg-red-500/10" : "border-blue-500/30 bg-blue-500/10"}`}>
+                  {parseFloat(discount) > (feeValue ?? 0) * maxDiscountPercent / 100 ? (
                     <span className="text-red-400">⚠️ Bu iskonto izin verilen maksimum %{maxDiscountPercent}'i aşıyor, kaydedilemez.</span>
                   ) : (
-                    <><span className="text-slate-400">Net Ücret:</span> <span className="text-blue-400 font-bold">{formatCurrency(Math.max(0, (parseFloat(cost) || 0) - (parseFloat(discount) || 0)))}</span></>
+                    <><span className="text-slate-400">Net Ücret:</span> <span className="text-blue-400 font-bold">{formatCurrency(Math.max(0, (feeValue ?? 0) - (parseFloat(discount) || 0)))}</span></>
                   )}
                 </div>
               )}
@@ -1451,12 +1457,12 @@ function RepairsPageContent() {
               {paymentType === "partial" && cost && paidAmount && (
                 <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-sm">
-                    <div><span className="text-slate-400">Toplam:</span> <span className="text-white font-bold">{formatCurrency(Math.max(0, (parseFloat(cost) || 0) - (parseFloat(discount) || 0)))}</span></div>
+                    <div><span className="text-slate-400">Toplam:</span> <span className="text-white font-bold">{formatCurrency(Math.max(0, (feeValue ?? 0) - (parseFloat(discount) || 0)))}</span></div>
                     <div><span className="text-slate-400">Alınan:</span> <span className="text-emerald-400 font-bold">{formatCurrency(parseFloat(paidAmount) || 0)}</span></div>
-                    {calculateRemaining(Math.max(0, (parseFloat(cost) || 0) - (parseFloat(discount) || 0)), parseFloat(paidAmount) || 0) >= 0 ? (
-                      <div><span className="text-slate-400">Kalan:</span> <span className="text-amber-400 font-bold">{formatCurrency(calculateRemaining(Math.max(0, (parseFloat(cost) || 0) - (parseFloat(discount) || 0)), parseFloat(paidAmount) || 0))}</span></div>
+                    {calculateRemaining(Math.max(0, (feeValue ?? 0) - (parseFloat(discount) || 0)), parseFloat(paidAmount) || 0) >= 0 ? (
+                      <div><span className="text-slate-400">Kalan:</span> <span className="text-amber-400 font-bold">{formatCurrency(calculateRemaining(Math.max(0, (feeValue ?? 0) - (parseFloat(discount) || 0)), parseFloat(paidAmount) || 0))}</span></div>
                     ) : (
-                      <div><span className="text-slate-400">Fazla Ödeme:</span> <span className="text-cyan-400 font-bold">{formatCurrency(-calculateRemaining(Math.max(0, (parseFloat(cost) || 0) - (parseFloat(discount) || 0)), parseFloat(paidAmount) || 0))}</span></div>
+                      <div><span className="text-slate-400">Fazla Ödeme:</span> <span className="text-cyan-400 font-bold">{formatCurrency(-calculateRemaining(Math.max(0, (feeValue ?? 0) - (parseFloat(discount) || 0)), parseFloat(paidAmount) || 0))}</span></div>
                     )}
                   </div>
                 </div>
@@ -1472,7 +1478,7 @@ function RepairsPageContent() {
               <Input type="date" value={newEstimated} onChange={(e) => setNewEstimated(e.target.value)} className="bg-slate-800 border-slate-600 text-white" />
             </div>
 
-              <Button disabled={partsBusy || laborCostInvalid} onClick={handleAddRepair} className="w-full bg-blue-600 hover:bg-blue-700">
+              <Button disabled={partsBusy || laborCostInvalid || feeError !== null} onClick={handleAddRepair} className="w-full bg-blue-600 hover:bg-blue-700">
                 <Plus className="h-4 w-4 mr-2" />Kaydet
               </Button>
             </div>
@@ -1825,24 +1831,25 @@ function RepairsPageContent() {
               </div>
               <div className="space-y-2">
                 <Label className="text-slate-300">Ücret (TL)</Label>
-                <Input type="number" value={cost} onChange={(e) => setCost(e.target.value)} className="bg-slate-800 border-slate-600 text-white" />
+                <Input type="text" inputMode="decimal" aria-invalid={feeError !== null} value={cost} onChange={(e) => setCost(e.target.value)} className={`bg-slate-800 text-white ${feeError ? "border-red-500" : "border-slate-600"}`} />
+                  {feeError && <p role="alert" className="text-xs text-red-400">{feeError}</p>}
               </div>
               <div className="space-y-2">
                 <Label className="text-slate-300">İskonto (TL)</Label>
                 <Input type="number" value={discount} onChange={(e) => setDiscount(e.target.value)} className="bg-slate-800 border-slate-600 text-white" placeholder="0" />
                 {cost && (
-                  <p className="text-xs text-slate-500">Maks. {formatCurrency((parseFloat(cost) || 0) * maxDiscountPercent / 100)} (%{maxDiscountPercent})</p>
+                  <p className="text-xs text-slate-500">Maks. {formatCurrency((feeValue ?? 0) * maxDiscountPercent / 100)} (%{maxDiscountPercent})</p>
                 )}
               </div>
             </div>
 
             <div className="space-y-2"><Label className="text-slate-300">İşçilik maliyeti (TL)</Label><Input type="text" inputMode="decimal" value={laborCost} onChange={e => setLaborCost(e.target.value)} aria-invalid={laborCostInvalid} className={`bg-slate-800 text-white ${laborCostInvalid ? "border-red-500" : "border-slate-600"}`} placeholder="Boş = bilinmiyor" />{laborCostInvalid && <p role="alert" className="text-xs text-red-400">İşçilik maliyeti 0 ile 9.999.999.999 TL arasında, en fazla iki ondalık basamaklı olmalıdır.</p>}<p className="text-xs text-slate-400">Müşteri ücretini ve kasayı değiştirmez. 0 = maliyet yok.</p></div>
             {discount && parseFloat(discount) > 0 && (
-              <div className={`rounded-lg border p-3 text-sm ${parseFloat(discount) > (parseFloat(cost) || 0) * maxDiscountPercent / 100 ? "border-red-500/30 bg-red-500/10" : "border-blue-500/30 bg-blue-500/10"}`}>
-                {parseFloat(discount) > (parseFloat(cost) || 0) * maxDiscountPercent / 100 ? (
+              <div className={`rounded-lg border p-3 text-sm ${parseFloat(discount) > (feeValue ?? 0) * maxDiscountPercent / 100 ? "border-red-500/30 bg-red-500/10" : "border-blue-500/30 bg-blue-500/10"}`}>
+                {parseFloat(discount) > (feeValue ?? 0) * maxDiscountPercent / 100 ? (
                   <span className="text-red-400">⚠️ Bu iskonto izin verilen maksimum %{maxDiscountPercent}'i aşıyor, kaydedilemez.</span>
                 ) : (
-                  <><span className="text-slate-400">Net Ücret:</span> <span className="text-blue-400 font-bold">{formatCurrency(Math.max(0, (parseFloat(cost) || 0) - (parseFloat(discount) || 0)))}</span></>
+                  <><span className="text-slate-400">Net Ücret:</span> <span className="text-blue-400 font-bold">{formatCurrency(Math.max(0, (feeValue ?? 0) - (parseFloat(discount) || 0)))}</span></>
                 )}
               </div>
             )}
@@ -1898,12 +1905,12 @@ function RepairsPageContent() {
             {paymentType === "partial" && cost && paidAmount && (
               <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-sm">
-                  <div><span className="text-slate-400">Toplam:</span> <span className="text-white font-bold">{formatCurrency(Math.max(0, (parseFloat(cost) || 0) - (parseFloat(discount) || 0)))}</span></div>
+                  <div><span className="text-slate-400">Toplam:</span> <span className="text-white font-bold">{formatCurrency(Math.max(0, (feeValue ?? 0) - (parseFloat(discount) || 0)))}</span></div>
                   <div><span className="text-slate-400">Alınan:</span> <span className="text-emerald-400 font-bold">{formatCurrency(parseFloat(paidAmount) || 0)}</span></div>
-                  {calculateRemaining(Math.max(0, (parseFloat(cost) || 0) - (parseFloat(discount) || 0)), parseFloat(paidAmount) || 0) >= 0 ? (
-                    <div><span className="text-slate-400">Kalan:</span> <span className="text-amber-400 font-bold">{formatCurrency(calculateRemaining(Math.max(0, (parseFloat(cost) || 0) - (parseFloat(discount) || 0)), parseFloat(paidAmount) || 0))}</span></div>
+                  {calculateRemaining(Math.max(0, (feeValue ?? 0) - (parseFloat(discount) || 0)), parseFloat(paidAmount) || 0) >= 0 ? (
+                    <div><span className="text-slate-400">Kalan:</span> <span className="text-amber-400 font-bold">{formatCurrency(calculateRemaining(Math.max(0, (feeValue ?? 0) - (parseFloat(discount) || 0)), parseFloat(paidAmount) || 0))}</span></div>
                   ) : (
-                    <div><span className="text-slate-400">Fazla Ödeme:</span> <span className="text-cyan-400 font-bold">{formatCurrency(-calculateRemaining(Math.max(0, (parseFloat(cost) || 0) - (parseFloat(discount) || 0)), parseFloat(paidAmount) || 0))}</span></div>
+                    <div><span className="text-slate-400">Fazla Ödeme:</span> <span className="text-cyan-400 font-bold">{formatCurrency(-calculateRemaining(Math.max(0, (feeValue ?? 0) - (parseFloat(discount) || 0)), parseFloat(paidAmount) || 0))}</span></div>
                   )}
                 </div>
               </div>
@@ -2071,7 +2078,7 @@ function RepairsPageContent() {
               <Textarea value={notesInput} onChange={(e) => setNotesInput(e.target.value)} className="bg-slate-800 border-slate-600 text-white" />
 <div className="flex flex-wrap gap-1"><span className="text-xs text-slate-400">Hazır işlem notu:</span>{["Ekran değişimi", "Batarya değişimi", "Şarj soketi değişimi", "Temizlik", "Yazılım işlemi"].map(v => <button key={v} type="button" className="rounded border border-slate-600 px-2 py-1 text-xs text-slate-300" onClick={() => setNotesInput(prev => appendPresetPreservingText(prev, v))}>{v}</button>)}</div>
             </div>
-            <Button disabled={partsBusy || laborCostInvalid} onClick={handleUpdateRepair} className="w-full bg-blue-600 hover:bg-blue-700">
+            <Button disabled={partsBusy || laborCostInvalid || feeError !== null} onClick={handleUpdateRepair} className="w-full bg-blue-600 hover:bg-blue-700">
               <CheckCircle className="h-4 w-4 mr-2" />Güncelle
             </Button>
           </div>
