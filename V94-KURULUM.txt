@@ -1,0 +1,3 @@
+v94 sınırlı güvenlik ön sürümü. Genel oturum temizliği tamamlanmadı.
+Yedek alın. SQL dosyasını inceleyin ve çalıştırın; sonra components, lib, public klasörlerini kopyalayın. Vercel derlemesini doğrulayın.
+Mevcut temizleme fonksiyonları değişmez. v93 masraf belgesi olmayan bir alış üzerinde yalnızca masraf belgesi alt işlemi geri alınır. Gerçek alış satırları değiştirilmez. SQL çalışma testi yapılmadı. Ek tetikleyici varsa durur. UUID, Supabase purchases tablosundan salt okunur olarak alınabilir. Yetki hatasında durun.
