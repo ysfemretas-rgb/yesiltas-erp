@@ -1,0 +1,1 @@
+V96 sınırlı arayüz düzeltmesi. SQL yok. components, lib, public klasörlerini v95 üzerine kopyalayın. GitHub Commit/Push ve Vercel derlemesini kontrol edin. Önceki denetim isteği belirsiz olduğundan yeni yazma denetimi başlatmayın. Zaman aşımı istemci beklemesini sonlandırır; sunucu işlemini geri aldığını kanıtlamaz. POS ve kalıcı stok maliyeti bu pakette yoktur.
