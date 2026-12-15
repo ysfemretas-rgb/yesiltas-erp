@@ -45,6 +45,7 @@ interface RepairRecord {
   cost: number
   price: number
   partsCost: number
+  laborCost: number | null
   gift: boolean
   date: string
 }
@@ -181,6 +182,7 @@ export default function ReportsPage() {
             cost: r.cost,
             price: r.cost,
             partsCost: r.partsCost || 0,
+            laborCost: r.laborCost ?? null,
             gift: r.paymentType === "gift",
             date: r.createdAt,
           }))
@@ -307,7 +309,8 @@ export default function ReportsPage() {
     const salesProfit = filteredSales.reduce((sum, x) => sum + x.profit, 0)
     const repairRevenue = filteredRepairs.reduce((sum, x) => sum + (x.gift ? 0 : x.price), 0)
     const repairParts = filteredRepairs.reduce((sum, x) => sum + x.partsCost, 0)
-    const repairProfit = filteredRepairs.reduce((sum, x) => sum + (x.gift ? -x.partsCost : x.price - x.partsCost), 0)
+    const repairLabor = filteredRepairs.reduce((sum, x) => sum + (x.laborCost ?? 0), 0)
+    const repairProfit = filteredRepairs.reduce((sum, x) => sum + (x.gift ? -x.partsCost : x.price - x.partsCost) - (x.laborCost ?? 0), 0)
     // Borç kapatırken alınan/verilen indirimler (settlement_discounts). Tedarikçiden alınan indirim, mal maliyetine yansımadığı
     // için kâra ayrıca EKLENİR; müşteriye verilen indirim satış/tamir tutarından zaten düşüldüğü için sadece bilgi olarak gösterilir.
     const supplierDiscount = filteredDiscounts.filter(d => d.kind === "supplier").reduce((sum, d) => sum + d.amount, 0)
@@ -315,7 +318,7 @@ export default function ReportsPage() {
     return {
       supplierDiscount: r2(supplierDiscount), customerDiscount: r2(customerDiscount),
       salesRevenue: r2(salesRevenue), salesCost: r2(salesCost), salesExtra: r2(salesExtra), salesProfit: r2(salesProfit),
-      repairRevenue: r2(repairRevenue), repairParts: r2(repairParts), repairProfit: r2(repairProfit),
+      repairRevenue: r2(repairRevenue), repairParts: r2(repairParts), repairLabor: r2(repairLabor), repairProfit: r2(repairProfit),
       total: r2(salesProfit + repairProfit + supplierDiscount),
     }
   })()
@@ -841,6 +844,7 @@ export default function ReportsPage() {
                     {realProfit.customerDiscount > 0 && <div className="flex justify-between"><span className="text-slate-500">Müşteriye verilen tahsilat indirimi (cirodan zaten düşük)</span><span className="text-slate-400">₺{realProfit.customerDiscount.toLocaleString("tr-TR")}</span></div>}
                   </div>
                 )}
+                <p className="text-xs text-slate-400">Kayıtlı işçilik maliyeti: {realProfit.repairLabor.toLocaleString("tr-TR", {style:"currency",currency:"TRY"})}. İşçilik maliyeti bilinmeyen servis: {filteredRepairs.filter(r => r.laborCost == null).length}.</p>
                 <p className="text-xs text-amber-400">Maliyeti eksik olarak tespit edilen satış: {filteredSales.filter(s => s.missingCost).length} / {filteredSales.length}. {filteredSales.some(s => s.missingCost) ? "Toplam katkı kesin değildir." : "Bu kontrol kayıtlı satış kalemleriyle sınırlıdır."}</p>
                 <p className="text-xs text-slate-500">Satış kârı + tamir kârı + alınan indirim. Kira, maaş gibi sabit giderler dahil değildir. Eski satışlarda maliyet kaydı yoksa kâr olduğundan yüksek görünebilir.</p>
               </div>

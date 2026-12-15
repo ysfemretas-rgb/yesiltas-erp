@@ -113,6 +113,7 @@ function RepairsPageContent() {
   const [issue, setIssue] = useState("")
   const [imei, setImei] = useState("")
   const [cost, setCost] = useState("")
+  const [laborCost, setLaborCost] = useState("")
   const partBusy = useRef(false)
   const [partsBusy, setPartsBusy] = useState(false)
   const [partSearch, setPartSearch] = useState("")
@@ -287,6 +288,7 @@ function RepairsPageContent() {
     setModel(repair.model)
     setIssue(repair.issue)
     setImei(repair.imei || "")
+    setLaborCost(repair.laborCost == null ? "" : String(repair.laborCost))
     setCost((repair.cost + (repair.discount || 0)).toString())
     setDiscount(repair.discount ? repair.discount.toString() : "")
     setPaymentType(repair.paymentType)
@@ -450,6 +452,7 @@ function RepairsPageContent() {
   const handleAddRepair = async () => {
     if (partBusy.current || !validateForm()) return
 
+    if (laborCost.trim() !== "" && (!/^\d+(?:[.,]\d{1,2})?$/.test(laborCost.trim()) || !Number.isFinite(Number(laborCost.replace(",", "."))) || Number(laborCost.replace(",", ".")) > 9999999999)) { showToast("İşçilik maliyeti geçersiz.", "error"); return }
     const costNum = parseFloat(cost) || 0
     const discountNum = parseFloat(discount) || 0
     if (!Number.isFinite(costNum) || costNum < 0 || discountNum < 0) { showToast("Ücret ve iskonto negatif veya geçersiz olamaz.", "error"); return }
@@ -492,6 +495,7 @@ function RepairsPageContent() {
         imei: imei.trim() || undefined,
         status: "waiting",
         cost: netCost,
+        laborCost: laborCost.trim() === "" ? null : Number(laborCost.replace(",", ".")),
         discount: discountNum,
         paid: paidNum,
         remaining: remainingNum,
@@ -551,6 +555,7 @@ function RepairsPageContent() {
       return
     }
 
+    if (laborCost.trim() !== "" && (!/^\d+(?:[.,]\d{1,2})?$/.test(laborCost.trim()) || !Number.isFinite(Number(laborCost.replace(",", "."))) || Number(laborCost.replace(",", ".")) > 9999999999)) { showToast("İşçilik maliyeti geçersiz.", "error"); return }
     const costNum = cost.trim() === "" ? selectedRepair.cost + (selectedRepair.discount || 0) : Number(cost)
     const discountNum = parseFloat(discount) || 0
     if (!Number.isFinite(costNum) || costNum < 0 || discountNum < 0) { showToast("Ücret ve iskonto negatif veya geçersiz olamaz.", "error"); return }
@@ -578,6 +583,7 @@ function RepairsPageContent() {
         issue,
         imei: imei.trim() || undefined,
         cost: netCost,
+        laborCost: laborCost.trim() === "" ? null : Number(laborCost.replace(",", ".")),
         discount: discountNum,
         paid: paidNum,
         remaining: remainingNum,
@@ -777,6 +783,7 @@ function RepairsPageContent() {
     setIssue("")
     setImei("")
     setCost("")
+    setLaborCost("")
     setDiscount("")
     setPaymentType("unpaid")
     setPaidAmount("")
@@ -876,7 +883,8 @@ function RepairsPageContent() {
       "Tahmini Teslim": r.estimatedDelivery || "",
       "Ücret": r.cost,
       "Doğrulanabilen Parça Maliyeti": repairMargin(r)?.cost ?? "",
-      "Parça Sonrası Katkı (Net Kâr Değil)": repairMargin(r)?.margin ?? "",
+      "İşçilik Maliyeti": r.laborCost ?? "",
+      "Kayıtlı Maliyetler Sonrası Katkı (Net Kâr Değil)": repairMargin(r)?.margin ?? "",
       "Alınan": r.paid,
       "Kalan": r.remaining,
     })))
@@ -1377,6 +1385,7 @@ function RepairsPageContent() {
                 </div>
               </div>
 
+              <div className="space-y-2"><Label className="text-slate-300">İşçilik maliyeti (TL)</Label><Input type="text" inputMode="decimal" value={laborCost} onChange={e => setLaborCost(e.target.value)} className="bg-slate-800 border-slate-600 text-white" placeholder="Boş = bilinmiyor" /><p className="text-xs text-slate-400">Müşteri ücretini ve kasayı değiştirmez. 0 = maliyet yok.</p></div>
               {discount && parseFloat(discount) > 0 && (
                 <div className={`rounded-lg border p-3 text-sm ${parseFloat(discount) > (parseFloat(cost) || 0) * maxDiscountPercent / 100 ? "border-red-500/30 bg-red-500/10" : "border-blue-500/30 bg-blue-500/10"}`}>
                   {parseFloat(discount) > (parseFloat(cost) || 0) * maxDiscountPercent / 100 ? (
@@ -1826,6 +1835,7 @@ function RepairsPageContent() {
               </div>
             </div>
 
+            <div className="space-y-2"><Label className="text-slate-300">İşçilik maliyeti (TL)</Label><Input type="text" inputMode="decimal" value={laborCost} onChange={e => setLaborCost(e.target.value)} className="bg-slate-800 border-slate-600 text-white" placeholder="Boş = bilinmiyor" /><p className="text-xs text-slate-400">Müşteri ücretini ve kasayı değiştirmez. 0 = maliyet yok.</p></div>
             {discount && parseFloat(discount) > 0 && (
               <div className={`rounded-lg border p-3 text-sm ${parseFloat(discount) > (parseFloat(cost) || 0) * maxDiscountPercent / 100 ? "border-red-500/30 bg-red-500/10" : "border-blue-500/30 bg-blue-500/10"}`}>
                 {parseFloat(discount) > (parseFloat(cost) || 0) * maxDiscountPercent / 100 ? (
@@ -2036,7 +2046,7 @@ function RepairsPageContent() {
               {selectedRepair && (() => {
                 const m = repairMargin(selectedRepair)
                 return <div className="text-sm pt-1 border-t border-slate-700 space-y-1">
-                  {m ? <><div>Parça maliyeti: {formatCurrency(m.cost)}</div><div className={m.margin < 0 ? "text-red-400" : "text-emerald-400"}>Parça sonrası katkı: {formatCurrency(m.margin)}</div><div className="text-xs text-slate-400">İşçilik maliyeti ve genel giderler dahil değildir.</div></> : <div className="text-amber-400">Parça maliyeti doğrulanamadı; katkı hesaplanmadı.</div>}
+                  {m ? <><div>Parça maliyeti: {formatCurrency(m.cost)}</div><div className={m.margin < 0 ? "text-red-400" : "text-emerald-400"}>Kayıtlı maliyetler sonrası katkı: {formatCurrency(m.margin)}</div><div className="text-xs text-slate-400">Kayıtlı işçilik maliyeti dahil; bilinmeyen maliyetler ve genel giderler hariç.</div></> : <div className="text-amber-400">Parça maliyeti doğrulanamadı; katkı hesaplanmadı.</div>}
                 </div>
               })()}
 

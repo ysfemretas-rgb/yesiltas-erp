@@ -846,13 +846,8 @@ export default function InventoryPage() {
       }
     }
     const resolvedCategory = editingItem.category === "__new__" ? (editCustomCategory.trim() || "Diğer") : editingItem.category
-    const salePrice = calculateSalePrice(
-      editingItem.purchasePrice,
-      editingItem.purchaseCurrency,
-      editingItem.profitMargin,
-      rates
-    )
     const original = inventory.find(i => i.id === editingItem.id)
+    const salePrice = editingItem.salePrice
     // Minimum stok elle değiştirildiyse bu ürün stok uyarısı istisnası olur ("Gruplara uygula" dokunmaz)
     if (original && Number(original.minQuantity) !== Number(editingItem.minQuantity)) addStockAlertOverride(editingItem.id).catch(() => undefined)
     const stockChange = original ? editingItem.quantity - original.quantity : 0
@@ -1670,6 +1665,7 @@ export default function InventoryPage() {
                     <div className="text-right">
                       <div className="font-bold text-emerald-400">{formatCurrency(item.salePrice)}</div>
                       <div className="text-xs text-slate-400">Satış fiyatı</div>
+                      {(item.purchaseCurrency === "TRY" || !isFallback) && item.purchasePrice > 0 && <div className="text-xs text-slate-400">Öneri: {formatCurrency(calculateSalePrice(item.purchasePrice,item.purchaseCurrency,item.profitMargin,rates))}</div>}
                     </div>
                   </div>
 
@@ -2254,6 +2250,7 @@ export default function InventoryPage() {
                     />
                   </div>
                 </div>
+                <div className="text-sm text-slate-300">Mevcut/taslak satış fiyatı: {formatCurrency(editingItem.salePrice)} <Button type="button" size="sm" variant="outline" disabled={editingItem.purchaseCurrency !== "TRY" && isFallback} onClick={() => setEditingItem({...editingItem, salePrice: calculateSalePrice(editingItem.purchasePrice, editingItem.purchaseCurrency, editingItem.profitMargin, rates)})}>Öneriyi uygula</Button></div>
                 {editingItem.purchaseCurrency && editingItem.purchaseCurrency !== "TRY" && (editingItem.purchasePrice || 0) > 0 && (
                   <div className="mt-2 p-2.5 rounded-lg border border-slate-700 bg-slate-800/50 flex justify-between items-center">
                     <span className="text-xs text-slate-400">Alış fiyatının TL karşılığı:</span>
@@ -2262,7 +2259,7 @@ export default function InventoryPage() {
                 )}
                 <div className="mt-3 p-3 bg-emerald-900/20 border border-emerald-800 rounded-lg">
                   <div className="flex justify-between items-center">
-                    <span className="text-sm text-emerald-400">Tahmini Satış Fiyatı:</span>
+                    <span className="text-sm text-emerald-400">Önerilen Satış Fiyatı:</span>
                     <span className="text-lg font-bold text-emerald-400">
                       {formatCurrency(calculateSalePrice(
                         editingItem.purchasePrice,

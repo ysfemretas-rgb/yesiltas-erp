@@ -37,6 +37,7 @@ export interface Repair {
   technician?: string
   parts?: RepairPart[]
   partsCost?: number
+  laborCost?: number | null
   signature?: string
   stage?: string // servis aşaması (bkz. lib/repairWorkflow.ts); boşsa durumdan türetilir
   estimatedDelivery?: string
@@ -69,6 +70,7 @@ function fromRow(row: any): Repair {
     technician: row.technician ?? "",
     parts: Array.isArray(row.parts) ? row.parts : [],
     partsCost: Number(row.parts_cost) || 0,
+    laborCost: row.labor_cost == null ? null : Number(row.labor_cost),
     signature: row.signature ?? "",
     stage: row.stage ?? "",
     estimatedDelivery: row.estimated_delivery ? String(row.estimated_delivery).slice(0, 10) : "",
@@ -99,6 +101,7 @@ function toRow(r: Partial<Repair>) {
   if (r.technician !== undefined) row.technician = r.technician
   if (r.parts !== undefined) row.parts = r.parts
   if (r.partsCost !== undefined) row.parts_cost = r.partsCost
+  if (r.laborCost !== undefined) row.labor_cost = r.laborCost
   if (r.signature !== undefined) row.signature = r.signature || null
   if (r.stage !== undefined) row.stage = r.stage || null
   if (r.estimatedDelivery !== undefined) row.estimated_delivery = r.estimatedDelivery || null

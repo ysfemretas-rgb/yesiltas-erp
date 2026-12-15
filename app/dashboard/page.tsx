@@ -95,8 +95,11 @@ export default function DashboardPage() {
       setAppointments(ap as any)
     })
     fetchTransactions().then(rows => { if (!cancelled) setDailyFinance(rows) }).catch(() => {})
-    fetchSelectableInventory().then(rows => { if (!cancelled) setStock(rows) }).catch(() => {})
-    return () => { cancelled = true }
+    const refreshStock = () => fetchSelectableInventory().then(rows => { if (!cancelled) setStock(rows) }).catch(() => { if (!cancelled) setStock(null) })
+    void refreshStock()
+    const timer = window.setInterval(refreshStock, 60000)
+    window.addEventListener("focus", refreshStock)
+    return () => { cancelled = true; window.clearInterval(timer); window.removeEventListener("focus", refreshStock) }
   }, [])
 
   const greeting = useMemo(() => {
@@ -323,6 +326,7 @@ export default function DashboardPage() {
             <p>Kayıtlı kasa çıkışları: {formatCurrency(dailyFinance.filter(t => t.date === localDateStr() && t.type === "expense").reduce((sum,t) => sum+t.amount,0))}</p>
             <p className="text-xs text-slate-500">Kasa hareketleri net kâr değildir; iç transferler dahil olabilir.</p>
           </>}
+          {stock && <Link href="/dashboard/inventory" className="block text-amber-400">Stok bildirimi: {stock.filter(i => i.quantity <= 0).length} tükenen, {stock.filter(i => i.quantity > 0 && i.minQuantity > 0 && i.quantity <= i.minQuantity).length} kritik ürün (60 saniyede yenilenir)</Link>}
           <Link href="/dashboard/inventory" className="block text-emerald-400">{stock === null ? "Stok uyarıları henüz alınamadı" : `Minimum stok seviyesinde veya altında: ${stock.filter(i => i.minQuantity > 0 && i.quantity <= i.minQuantity).length} ürün`}</Link>
         </CardContent>
       </Card>
