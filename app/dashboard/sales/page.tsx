@@ -1,5 +1,6 @@
 "use client"
 
+import { parseSaleExpense } from "@/lib/saleExpense"
 import { supabase } from "@/lib/supabase"
 import { appPrompt, appConfirm } from "@/lib/appDialogs"
 import { fetchPurchases } from "@/lib/purchases"
@@ -298,8 +299,11 @@ export default function SalesPage() {
   // Maliyet, ek maliyet (komisyon + kargo vb.) ve gerçek kâr
   const cartCost = round2(cart.reduce((sum, i) => sum + (i.purchasePrice || 0) * (i.quantity || 0), 0))
   const cardPortion = paymentMethod === "card" ? cashPaid : isSplit ? Number(splitCard) || 0 : 0
-  const commissionAmount = cardCommissionPercent > 0 ? round2((cardPortion * cardCommissionPercent) / 100) : 0
-  const extraCostTotal = isGiftSale ? 0 : round2(commissionAmount + (Number(extraCostInput) || 0))
+  const commissionRateValid = Number.isFinite(cardCommissionPercent) && cardCommissionPercent >= 0 && cardCommissionPercent <= 100
+  const commissionAmount = commissionRateValid && cardPortion > 0 ? round2((cardPortion * cardCommissionPercent) / 100) : 0
+  const extraCostParsed = parseSaleExpense(extraCostInput)
+  const expenseInvalid = !isGiftSale && (extraCostParsed === null || (cardPortion > 0 && !commissionRateValid))
+  const extraCostTotal = isGiftSale ? 0 : round2(commissionAmount + (extraCostParsed ?? 0))
   const realProfit = isGiftSale ? -cartCost : round2(cartTotal - cartCost - extraCostTotal)
   // Düşük marj kontrolü (maliyeti bilinmeyen sepette yapılmaz)
   const marginStatus: "loss" | "low" | null =
@@ -600,6 +604,7 @@ export default function SalesPage() {
 
   const doCompleteSale = async () => {
     if (!selectedCustomer || cart.length === 0) return
+    if (expenseInvalid) { showToast("Ek maliyet veya kart komisyon oranı geçersiz.", "error"); return }
     if (serverDiscountLimit === null) { showToast("Sunucu iskonto sınırı okunamadı. Sayfayı yenileyin.", "error"); return }
     const customer = customers.find(c => c.id === selectedCustomer)
     if (!customer) return
@@ -689,7 +694,7 @@ export default function SalesPage() {
         installments: installmentPlan,
         tradeIn: tradeVal > 0 ? { name: tradeName.trim(), imei: tradeImei.trim() || undefined, value: tradeVal } : null,
         extraCost: extraCostTotal,
-        extraCostNote: [commissionAmount > 0 ? `Kart komisyonu ${formatCurrency(commissionAmount)}` : "", extraCostNoteInput.trim() ? `${extraCostNoteInput.trim()} ${formatCurrency(Number(extraCostInput) || 0)}` : ""].filter(Boolean).join("; "),
+        extraCostNote: [commissionAmount > 0 ? `Kart komisyonu ${formatCurrency(commissionAmount)}` : "", extraCostNoteInput.trim() ? `${extraCostNoteInput.trim()} ${formatCurrency(extraCostParsed ?? 0)}` : ""].filter(Boolean).join("; "),
       }
       const key = JSON.stringify(input)
       if (!saleRequestRef.current || saleRequestRef.current.key !== key) saleRequestRef.current = { id: crypto.randomUUID(), key }
@@ -1567,10 +1572,12 @@ Bu işlem geri alınamaz!`))) return
                     <div className="space-y-1 p-3 rounded-lg border border-slate-700 bg-slate-800/50">
                       <Label className="text-slate-300 text-xs">Ek maliyet (kargo vb., TL) — sadece kâr hesabında</Label>
                       <div className="grid grid-cols-3 gap-2">
-                        <Input type="number" inputMode="decimal" placeholder="0" value={extraCostInput} onChange={(e) => setExtraCostInput(e.target.value)} className="bg-slate-900 border-slate-600 text-white" />
+                        <Input type="text" inputMode="decimal" placeholder="0" value={extraCostInput} onChange={(e) => setExtraCostInput(e.target.value)} className="bg-slate-900 border-slate-600 text-white" />
                         <Input placeholder="Not (ops.)" value={extraCostNoteInput} onChange={(e) => setExtraCostNoteInput(e.target.value)} className="bg-slate-900 border-slate-600 text-white col-span-2" />
                       </div>
-                      {commissionAmount > 0 && <p className="text-xs text-slate-500">Kart komisyonu (%{cardCommissionPercent}): {formatCurrency(commissionAmount)} otomatik eklenir.</p>}
+                      {expenseInvalid && <p role="alert" className="text-xs text-red-400">Ek maliyet negatif olamaz; komisyon oranı 0–100 arasında olmalıdır.</p>}
+                      {cardPortion > 0 && commissionRateValid && <p className="text-xs text-slate-400">Kart tutarı: {formatCurrency(cardPortion)} · Komisyon (%{cardCommissionPercent}): {formatCurrency(commissionAmount)} · Komisyon sonrası kart tutarı: {formatCurrency(round2(cardPortion - commissionAmount))}</p>}
+                      {cardPortion > 0 && <p className="text-xs text-slate-500">Komisyon satış katkısından düşülür. Ayrı POS kasa gideri otomatik oluşturulmaz.</p>}
                       {cartCost > 0 && <p className="text-xs text-slate-400">Kayıtlı maliyetlere göre tahmini katkı: <span className={realProfit >= 0 ? "text-emerald-400" : "text-red-400"}>{formatCurrency(realProfit)}</span> (maliyet {formatCurrency(cartCost)}{extraCostTotal > 0 ? ` + ek maliyet ${formatCurrency(extraCostTotal)}` : ""})</p>}
                     </div>
                   )}
@@ -1579,7 +1586,7 @@ Bu işlem geri alınamaz!`))) return
                   )}
                   <Button
                     onClick={handleCompleteSale}
-                    disabled={serverDiscountLimit === null || savingSale || !selectedCustomer || cart.length === 0 || cartTotalDiscount > maxCartDiscount + 0.005}
+                    disabled={expenseInvalid || serverDiscountLimit === null || savingSale || !selectedCustomer || cart.length === 0 || cartTotalDiscount > maxCartDiscount + 0.005}
                     className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50"
                   >
                     {savingSale ? "⏳ Kaydediliyor..." : <>✅ {paymentMethod === "unpaid" ? "Satışı Kaydet (Ödenmedi)" : "Satışı Tamamla"}</>}

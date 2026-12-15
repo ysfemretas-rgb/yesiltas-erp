@@ -1,0 +1,1 @@
+Sınırlı v90 güncellemesi: satış ek maliyeti doğrulaması ve mevcut kart komisyonu görünümü. SQL yok. app, lib, public klasörlerini v89 üzerine kopyalayın; önce test dalında derleyin. Kargo/gümrük ürün maliyet dağıtımı, POS hesabına otomatik gider ve rezervasyondan satış bu pakette yok. Tam derleme ve gerçek kayıt test edilmedi.
