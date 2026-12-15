@@ -1,0 +1,1 @@
+Bu paket yalnız v84 grafik düzeltmesidir, final değildir. app, lib ve public klasörlerini mevcut v84 projesine birleştirerek kopyalayın. SQL yok. Commit/push sonrası Vercel derlemesini ve V85-TEST-PROMPT.txt ile arayüzü doğrulayın. Finansal entegrasyon ve güvenlik değişiklikleri içermez.

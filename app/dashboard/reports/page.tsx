@@ -360,7 +360,7 @@ export default function ReportsPage() {
       months[key].kar = months[key].gelir - months[key].gider
     })
 
-    return Object.values(months).sort((a, b) => a.month.localeCompare(b.month))
+    return Object.keys(months).sort().map(key => months[key])
   }, [filteredFinance, filteredRepairs, filteredSales])
 
   // Kategori dağılımı
@@ -874,6 +874,7 @@ export default function ReportsPage() {
                       <Tooltip
                         contentStyle={{ backgroundColor: "#1e293b", border: "1px solid #334155", borderRadius: "8px" }}
                         labelStyle={{ color: "#e2e8f0" }}
+                        formatter={(value) => formatCurrency(Number(value))}
                       />
                       <Bar dataKey="gelir" fill="#10b981" name="Gelir" />
                       <Bar dataKey="gider" fill="#ef4444" name="Gider" />
