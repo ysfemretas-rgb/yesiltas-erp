@@ -1,0 +1,1 @@
+v87 üzerine app, lib, public klasörlerini kopyala, commit/push yap. Yeni SQL yok. v87 SQL dosyasında mevcut devices_labor_cost_v87_check kısıtı negatif maliyeti reddedecek şekilde tanımlıdır; canlıda uygulanmış olması ayrıca doğrulanmalıdır. Tam derleme ve canlı kayıt testi yapılmadı.

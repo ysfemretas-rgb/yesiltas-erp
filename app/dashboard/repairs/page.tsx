@@ -114,6 +114,7 @@ function RepairsPageContent() {
   const [imei, setImei] = useState("")
   const [cost, setCost] = useState("")
   const [laborCost, setLaborCost] = useState("")
+  const laborCostInvalid = laborCost.trim() !== "" && (!/^\d+(?:[.,]\d{1,2})?$/.test(laborCost.trim()) || !Number.isFinite(Number(laborCost.replace(",", "."))) || Number(laborCost.replace(",", ".")) > 9999999999)
   const partBusy = useRef(false)
   const [partsBusy, setPartsBusy] = useState(false)
   const [partSearch, setPartSearch] = useState("")
@@ -452,7 +453,7 @@ function RepairsPageContent() {
   const handleAddRepair = async () => {
     if (partBusy.current || !validateForm()) return
 
-    if (laborCost.trim() !== "" && (!/^\d+(?:[.,]\d{1,2})?$/.test(laborCost.trim()) || !Number.isFinite(Number(laborCost.replace(",", "."))) || Number(laborCost.replace(",", ".")) > 9999999999)) { showToast("İşçilik maliyeti geçersiz.", "error"); return }
+    if (laborCostInvalid) { showToast("İşçilik maliyeti geçersiz.", "error"); return }
     const costNum = parseFloat(cost) || 0
     const discountNum = parseFloat(discount) || 0
     if (!Number.isFinite(costNum) || costNum < 0 || discountNum < 0) { showToast("Ücret ve iskonto negatif veya geçersiz olamaz.", "error"); return }
@@ -555,7 +556,7 @@ function RepairsPageContent() {
       return
     }
 
-    if (laborCost.trim() !== "" && (!/^\d+(?:[.,]\d{1,2})?$/.test(laborCost.trim()) || !Number.isFinite(Number(laborCost.replace(",", "."))) || Number(laborCost.replace(",", ".")) > 9999999999)) { showToast("İşçilik maliyeti geçersiz.", "error"); return }
+    if (laborCostInvalid) { showToast("İşçilik maliyeti geçersiz.", "error"); return }
     const costNum = cost.trim() === "" ? selectedRepair.cost + (selectedRepair.discount || 0) : Number(cost)
     const discountNum = parseFloat(discount) || 0
     if (!Number.isFinite(costNum) || costNum < 0 || discountNum < 0) { showToast("Ücret ve iskonto negatif veya geçersiz olamaz.", "error"); return }
@@ -1385,7 +1386,7 @@ function RepairsPageContent() {
                 </div>
               </div>
 
-              <div className="space-y-2"><Label className="text-slate-300">İşçilik maliyeti (TL)</Label><Input type="text" inputMode="decimal" value={laborCost} onChange={e => setLaborCost(e.target.value)} className="bg-slate-800 border-slate-600 text-white" placeholder="Boş = bilinmiyor" /><p className="text-xs text-slate-400">Müşteri ücretini ve kasayı değiştirmez. 0 = maliyet yok.</p></div>
+              <div className="space-y-2"><Label className="text-slate-300">İşçilik maliyeti (TL)</Label><Input type="text" inputMode="decimal" value={laborCost} onChange={e => setLaborCost(e.target.value)} aria-invalid={laborCostInvalid} className={`bg-slate-800 text-white ${laborCostInvalid ? "border-red-500" : "border-slate-600"}`} placeholder="Boş = bilinmiyor" />{laborCostInvalid && <p role="alert" className="text-xs text-red-400">İşçilik maliyeti 0 ile 9.999.999.999 TL arasında, en fazla iki ondalık basamaklı olmalıdır.</p>}<p className="text-xs text-slate-400">Müşteri ücretini ve kasayı değiştirmez. 0 = maliyet yok.</p></div>
               {discount && parseFloat(discount) > 0 && (
                 <div className={`rounded-lg border p-3 text-sm ${parseFloat(discount) > (parseFloat(cost) || 0) * maxDiscountPercent / 100 ? "border-red-500/30 bg-red-500/10" : "border-blue-500/30 bg-blue-500/10"}`}>
                   {parseFloat(discount) > (parseFloat(cost) || 0) * maxDiscountPercent / 100 ? (
@@ -1471,7 +1472,7 @@ function RepairsPageContent() {
               <Input type="date" value={newEstimated} onChange={(e) => setNewEstimated(e.target.value)} className="bg-slate-800 border-slate-600 text-white" />
             </div>
 
-              <Button disabled={partsBusy} onClick={handleAddRepair} className="w-full bg-blue-600 hover:bg-blue-700">
+              <Button disabled={partsBusy || laborCostInvalid} onClick={handleAddRepair} className="w-full bg-blue-600 hover:bg-blue-700">
                 <Plus className="h-4 w-4 mr-2" />Kaydet
               </Button>
             </div>
@@ -1835,7 +1836,7 @@ function RepairsPageContent() {
               </div>
             </div>
 
-            <div className="space-y-2"><Label className="text-slate-300">İşçilik maliyeti (TL)</Label><Input type="text" inputMode="decimal" value={laborCost} onChange={e => setLaborCost(e.target.value)} className="bg-slate-800 border-slate-600 text-white" placeholder="Boş = bilinmiyor" /><p className="text-xs text-slate-400">Müşteri ücretini ve kasayı değiştirmez. 0 = maliyet yok.</p></div>
+            <div className="space-y-2"><Label className="text-slate-300">İşçilik maliyeti (TL)</Label><Input type="text" inputMode="decimal" value={laborCost} onChange={e => setLaborCost(e.target.value)} aria-invalid={laborCostInvalid} className={`bg-slate-800 text-white ${laborCostInvalid ? "border-red-500" : "border-slate-600"}`} placeholder="Boş = bilinmiyor" />{laborCostInvalid && <p role="alert" className="text-xs text-red-400">İşçilik maliyeti 0 ile 9.999.999.999 TL arasında, en fazla iki ondalık basamaklı olmalıdır.</p>}<p className="text-xs text-slate-400">Müşteri ücretini ve kasayı değiştirmez. 0 = maliyet yok.</p></div>
             {discount && parseFloat(discount) > 0 && (
               <div className={`rounded-lg border p-3 text-sm ${parseFloat(discount) > (parseFloat(cost) || 0) * maxDiscountPercent / 100 ? "border-red-500/30 bg-red-500/10" : "border-blue-500/30 bg-blue-500/10"}`}>
                 {parseFloat(discount) > (parseFloat(cost) || 0) * maxDiscountPercent / 100 ? (
@@ -2070,7 +2071,7 @@ function RepairsPageContent() {
               <Textarea value={notesInput} onChange={(e) => setNotesInput(e.target.value)} className="bg-slate-800 border-slate-600 text-white" />
 <div className="flex flex-wrap gap-1"><span className="text-xs text-slate-400">Hazır işlem notu:</span>{["Ekran değişimi", "Batarya değişimi", "Şarj soketi değişimi", "Temizlik", "Yazılım işlemi"].map(v => <button key={v} type="button" className="rounded border border-slate-600 px-2 py-1 text-xs text-slate-300" onClick={() => setNotesInput(prev => appendPresetPreservingText(prev, v))}>{v}</button>)}</div>
             </div>
-            <Button disabled={partsBusy} onClick={handleUpdateRepair} className="w-full bg-blue-600 hover:bg-blue-700">
+            <Button disabled={partsBusy || laborCostInvalid} onClick={handleUpdateRepair} className="w-full bg-blue-600 hover:bg-blue-700">
               <CheckCircle className="h-4 w-4 mr-2" />Güncelle
             </Button>
           </div>
