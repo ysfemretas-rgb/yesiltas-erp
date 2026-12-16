@@ -15,6 +15,7 @@ export interface RepairPart {
 
 export interface Repair {
   id: string
+  cancelledAt?: string
   repairCode?: string
   customerCode?: string
   customerName: string
@@ -48,6 +49,7 @@ export interface Repair {
 function fromRow(row: any): Repair {
   return {
     id: row.id,
+    cancelledAt: row.cancelled_at_rc9 ?? undefined,
     repairCode: row.repair_code ?? "",
     customerCode: row.customer_code ?? "",
     customerName: row.customer_name ?? "",
@@ -284,4 +286,11 @@ export async function changeRepairParts(repair: Repair, input: Partial<Repair>):
 
 export async function deleteRepair(id: string): Promise<void> {
   await atomicRepair("delete", id, {})
+}
+
+export async function cancelUnpaidRepairRc9(repair: Repair): Promise<Repair> {
+  const { data, error } = await supabase.rpc("cancel_unpaid_repair_rc9", { p_id: repair.id, p_cost: repair.cost, p_remaining: repair.remaining, p_parts: repair.parts || [] })
+  if (error) throw error
+  if (!data) throw new Error("İptal sonucu alınamadı; yenileyin.")
+  return fromRow(data)
 }

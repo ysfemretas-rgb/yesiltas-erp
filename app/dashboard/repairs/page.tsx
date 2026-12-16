@@ -14,7 +14,7 @@ import { localDateStr } from "@/lib/dates"
 import { Toast, useToast } from "@/components/toast"
 import { usePageAccess } from "@/hooks/usePageAccess"
 import { useIsManager } from "@/hooks/useIsManager"
-import { Repair, RepairPart, fetchRepairs, createRepair, updateRepair, deleteRepair, changeRepairParts } from "@/lib/repairs"
+import { Repair, RepairPart, fetchRepairs, createRepair, updateRepair, deleteRepair, changeRepairParts, cancelUnpaidRepairRc9 } from "@/lib/repairs"
 import { repairFeeError, parseRepairFee, repairDiscountError, parseRepairDiscount, repairDiscountLimit } from "@/lib/repairFee"
 import { partFeeChange, savedPartValue, roundMoney } from "@/lib/repairPartPricing"
 import { InventoryItem, fetchSelectableInventory } from "@/lib/inventory"
@@ -675,6 +675,18 @@ function RepairsPageContent() {
     } catch (e) {
       console.error(e)
       showToast("Durum güncellenirken bir sorun oluştu.", "error")
+    }
+  }
+
+  const handleCancelRepairRc9 = async (repair: Repair) => {
+    if (!(await appConfirm("Ödemesiz servis iptal edilecek. Parçalar stoğa dönecek, borç kapanacak ve geçmiş saklanacak. Devam edilsin mi?"))) return
+    try {
+      const updated = await cancelUnpaidRepairRc9(repair)
+      setRepairs(old => old.map(r => r.id === updated.id ? updated : r))
+      fetchSelectableInventory().then(setStockItems).catch(console.error)
+      showToast("Servis iptal edildi.", "success")
+    } catch (e) {
+      showToast((e as { message?: string })?.message || "Servis iptal edilemedi.", "error")
     }
   }
 
@@ -1668,11 +1680,11 @@ function RepairsPageContent() {
                         <div className="text-xs text-purple-400">🎁 Eşantiyon</div>
                       )}
                       <div className="flex gap-1 justify-end mt-1">
-                        {getStatusBadge(repair.status)}
-                        {getPaymentBadge(repair.paymentType, repair.remaining, repair.paid)}
+                        {repair.cancelledAt ? <span className="text-red-400">İptal edildi</span> : getStatusBadge(repair.status)}
+                        {!repair.cancelledAt && getPaymentBadge(repair.paymentType, repair.remaining, repair.paid)}
                       </div>
                       <div className="text-[11px] text-slate-400 text-right mt-1">
-                        {REPAIR_STAGES.find(x => x.key === stageOf(repair))?.icon} {stageLabel(stageOf(repair))}
+                        {!repair.cancelledAt && <>{REPAIR_STAGES.find(x => x.key === stageOf(repair))?.icon} {stageLabel(stageOf(repair))}</>}
                         {repair.estimatedDelivery && (() => {
                           const d = deliveryState(repair.estimatedDelivery, repair.status, localDateStr())
                           return <span className={d === "late" ? "text-red-400" : d === "soon" ? "text-amber-400" : ""}> • ⏰ {repair.estimatedDelivery}{d === "late" ? " (geçti)" : ""}</span>
@@ -1681,6 +1693,7 @@ function RepairsPageContent() {
                     </div>
                   </div>
                   <div className="mt-2 flex gap-2 flex-wrap items-center">
+                    {repair.cancelledAt ? <span className="text-red-400 text-xs">İptal edildi • kayıt korundu</span> : <>
                     {repair.status === "completed" && (
                       <Button
                         size="sm"
@@ -1748,6 +1761,7 @@ function RepairsPageContent() {
                     >
                       <Pencil className="w-3 h-3 mr-1" />Düzenle
                     </Button>
+                    {isManager && repair.paid === 0 && repair.status !== "completed" && <Button size="sm" variant="outline" onClick={() => handleCancelRepairRc9(repair)}>Servisi iptal et</Button>}
                     {isManager && (
                     <Button
                       size="sm"
@@ -1758,6 +1772,7 @@ function RepairsPageContent() {
                       <Trash2 className="w-3 h-3 mr-1" />Sil
                     </Button>
                     )}
+                    </>}
                   </div>
                 </div>
               ))}
