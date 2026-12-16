@@ -1034,7 +1034,7 @@ export default function InventoryPage() {
         <h1 className="text-3xl font-bold tracking-tight text-white">📦 Envanter</h1>
         {isManager && <DeviceHistoryDialog />}
         {isManager && <DeviceCosts items={inventory} onCostsChanged={() => setCostRevision(v => v + 1)} />}
-        {isManager && <StockReservations items={inventory} />}
+        {isManager && <StockReservations items={inventory} onRefresh={async()=>{setInventory(await fetchInventory())}} />}
         <div className="flex gap-2 flex-wrap">
           <Button onClick={exportInventory} variant="outline" className="border-slate-600 text-slate-300">
             <Download className="mr-2 h-4 w-4" />Excel'e Aktar
