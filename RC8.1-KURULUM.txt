@@ -1,0 +1,1 @@
+RC8 hotfix üzerine uygulanır. Önce yedek, sonra yalnız supabase-v100-rc8.1.sql çalıştır. Başarılıysa lib ve public klasörlerini kopyala, commit/push. Kasa hotfix dosyasını değiştirme. SQL mevcut kayıtları silmez; journal debt_id nullable olur, iki RPC değiştirilir. PostgreSQL canlı yürütme ve tam derleme doğrulanmadı. Diğer tahsilat yolları kapsam dışı.
