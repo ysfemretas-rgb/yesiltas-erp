@@ -1,0 +1,1 @@
+Sınırlı RC11 ön sürümü. Önce SQL çalıştır, sonra components/lib/public klasörlerini kopyala, commit/push. SQL mevcut v77_pos_fee fonksiyonuna dayanır; canlı doğrulama yapılmadı. Otomatik komisyon yalnız açıkça yapılan hesap eşleştirmesinde çalışır. Kargo/gümrük, çoklu hesap dağılımı ve ödemeli servis iptali dahil değildir. Mevcut kayıtları silme.
