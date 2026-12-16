@@ -11,7 +11,7 @@ import { localDateStr } from "@/lib/dates"
 import { Toast, useToast } from "@/components/toast"
 import { usePageAccess } from "@/hooks/usePageAccess"
 import { useIsManager } from "@/hooks/useIsManager"
-import { Customer, Debt, fetchCustomers, createCustomer, updateCustomer, deleteCustomer, addDebt, payDebt, collectBalance, mergeCustomers } from "@/lib/customers"
+import { Customer, Debt, fetchCustomers, createCustomer, updateCustomer, deleteCustomer, addDebt, payDebt, collectBalance, collectBalanceRc8, mergeCustomers } from "@/lib/customers"
 import { fetchRepairs as fetchRepairsData } from "@/lib/repairs"
 import { fetchSales as fetchSalesData } from "@/lib/sales"
 import { validatePhone } from "@/lib/validation"
@@ -579,7 +579,7 @@ export default function CustomersPage() {
       return
     }
     try {
-      const result = await collectBalance(item.kind, item.id, amount)
+      const result = await (isManager ? collectBalanceRc8(item.kind, item.id, amount) : collectBalance(item.kind, item.id, amount))
       await loadAll()
       showToast(`${formatCurrency(result.collected)} tahsil edildi.`, "success")
     } catch (e: any) {

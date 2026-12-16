@@ -519,3 +519,11 @@ export async function ensureRepairCustomer(
     return { customerCode: "", error: e?.message || "Müşteri kaydı oluşturulamadı" }
   }
 }
+
+// RC8: yeni, tek borca yönelik yönetici tahsilatı. Eski akışlar ayrı kalır.
+export async function collectBalanceRc8(kind: "sale" | "repair", id: string, amount: number): Promise<{ paid: number; remaining: number; collected: number }> {
+  if (!Number.isFinite(amount) || amount <= 0 || Math.abs(amount * 100 - Math.round(amount * 100)) > 0.000001) throw new Error("Geçerli tahsilat tutarı girin.")
+  const { data, error } = await supabase.rpc("collect_rc8", { p_id: crypto.randomUUID(), p_kind: kind, p_source: id, p_amount: amount, p_date: localDateStr() })
+  if (error) throw error
+  return data as { paid: number; remaining: number; collected: number }
+}

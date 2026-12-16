@@ -1,5 +1,6 @@
 "use client"
 
+import { supabase } from "@/lib/supabase"
 import { NamedAccounts } from "@/components/finance/NamedAccounts"
 import { appConfirm } from "@/lib/appDialogs"
 import { StatListDialog, StatRow } from "@/components/StatListDialog"
@@ -217,9 +218,26 @@ export default function FinancePage() {
     }
   }
 
+  const cancellationBusy = useRef(false)
+  const isRc8Collection = (t: Transaction) => t.type === "income" && t.category === "Borç Tahsilatı" && t.description.startsWith("RC8 tahsilat ")
+  const isRc8Protected = (t: Transaction) => isRc8Collection(t) || t.description.startsWith("RC8 tahsilat iptali ")
+  const isRc8Cancelled = (t: Transaction) => transactions.some(x => x.description === t.description.replace("RC8 tahsilat ", "RC8 tahsilat iptali "))
+  const cancelCollection = async (t: Transaction) => {
+    if (cancellationBusy.current || !isManager || isRc8Cancelled(t)) return
+    cancellationBusy.current = true
+    try {
+      if (!(await appConfirm(`${formatCurrency(t.amount)} tahsilat iptal edilsin mi? Borç yeniden açılır ve ters kasa hareketi oluşturulur.`))) return
+      const { error } = await supabase.rpc("cancel_collection_rc8", { p_income: t.id, p_date: localDateStr() })
+      if (error) throw error
+      setTransactions(await fetchTransactions())
+      showToast("Tahsilat iptal edildi.", "success")
+    } catch (e: any) { showToast(e?.message || "İptal sonucu doğrulanamadı; kayıtları yenileyin.", "error") }
+    finally { cancellationBusy.current = false }
+  }
+
   const handleDeleteTransaction = async (id: string) => {
     const t = transactions.find(tx => tx.id === id)
-    if (!t) return
+    if (!t || isRc8Protected(t)) return
     if (!(await appConfirm(`\u{26A0} *${t.description}* işlemini silmek istediğinize emin misiniz?\n\nBu işlem geri alınamaz!`))) return
     try {
       await deleteTransaction(id)
@@ -233,6 +251,7 @@ export default function FinancePage() {
   }
 
   const openEditDialog = (transaction: Transaction) => {
+    if (isRc8Protected(transaction)) return
     setEditAmountText(String(transaction.amount))
     setEditingTransaction({ ...transaction })
     setIsEditOpen(true)
@@ -288,7 +307,7 @@ export default function FinancePage() {
       <div className="flex items-center justify-between flex-wrap gap-2">
         <h1 className="text-3xl font-bold tracking-tight text-white">💰 Kasa</h1>
         <div className="flex items-center gap-2 flex-wrap">
-        {isManager && <NamedAccounts transactions={transactions} onRefresh={async()=>{setTransactions(await fetchTransactions())}} />}
+        {isManager && <NamedAccounts transactions={transactions} />}
         <Button variant="outline" onClick={() => printDayClose(todayStr, transactions)} className="border-slate-600 text-slate-300 hover:text-white">
           📊 Gün Sonu
         </Button>
@@ -609,15 +628,17 @@ export default function FinancePage() {
                   </Badge>
                 </div>
                 <div className="col-span-1 text-center flex justify-center gap-1">
-                  <Button
+                  {isRc8Protected(transaction) ? (
+                    isRc8Collection(transaction) && isManager ? <Button variant="outline" size="sm" disabled={isRc8Cancelled(transaction)} onClick={() => cancelCollection(transaction)} className="h-7 px-1 text-xs">{isRc8Cancelled(transaction) ? "İptal edildi" : "İptal"}</Button> : null
+                  ) : <Button
                     variant="outline"
                     size="sm"
                     onClick={() => openEditDialog(transaction)}
                     className="h-7 px-2 text-blue-400 hover:text-blue-300 hover:bg-blue-500/10"
                   >
                     <Pencil className="h-3 w-3" />
-                  </Button>
-                  {isManager && (
+                  </Button>}
+                  {isManager && !isRc8Protected(transaction) && (
                   <Button
                     variant="outline"
                     size="sm"
