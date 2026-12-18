@@ -1,0 +1,28 @@
+# Yeşiltaş ERP v100 FINAL.1 - yalnız yardım metni son kontrolü
+
+Canlı tarayıcıda bizzat kontrol et. Beklenen sürüm v100-final.1.
+Hiçbir kayıt oluşturma, değiştirme veya silme; satış/iade/tahsilat
+gönderme, SQL, RPC, yedek geri yükleme veya bildirim çalıştırma.
+
+1. Ayarlar/Sistem sürümü v100-final.1 olmalı.
+2. Satışlar → Yeni Satış → uygun ürünü sepete ekle → Kredi Kartı →
+   Satış anında hesaplara dağıt seçeneğini aç.
+   Önceki "iade ve iptal bu sürümde kapalıdır" ifadesi kalkmış olmalı.
+   Yeni açıklama tam ödeme, uygun IMEI'siz normal ürünlerde yönetici
+   tam iade/iptal kaydı, ikinci el/kısmi iade ve düzenleme/silme sınırları
+   ve bankaya otomatik iade gönderilmediğini belirtmeli.
+   Uygun hesap yoksa satış düğmesi pasif olmalı; hesap açma.
+   320, 390 ve 1366 gerçek CSS px'de metin sığmalı; yatay taşma 0 px.
+   Taslağı kaydetmeden kapat.
+3. Temizlik sonrası değerler (işletme işlemi yapılmadıysa) değişmemiş olmalı:
+   10 müşteri, 25 ürün, 8 satış, 6 servis, 19 alış; 26 kasa hareketi,
+   net kasa -15.291,18 TL; müşteri borcu 3.700 TL, tedarikçi borcu 5.450 TL.
+   Satış geliri ve bekleyen tahsilat 500/724,10 TL; servis 3.800/2.375,90 TL.
+   Envanter maliyeti 20.417 TL (varsa canlı kur farkını ayır).
+   Başlangıç ve bitişi karşılaştır. İşletme işlemi olduysa bunu belgeleyip
+   gerçek başlangıç değerlerini esas al.
+4. Yeni satış kayıt etme, tam iade/iptal denemesi yapma. RC14 aktif tam
+   iade testleri ve önceki FINAL salt okunur denetim sonuçları korunur.
+   Her bulguyu Başarılı / Başarısız / Test Edilemedi olarak raporla.
+   Son metin hatası giderildiyse, arayüz kabulünü bu kapsamda tamamla.
+   Sunucu rol/eşzamanlılık ve geri yükleme için tam güvenlik onayı verme.

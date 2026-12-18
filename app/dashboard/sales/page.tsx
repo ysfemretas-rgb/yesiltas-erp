@@ -1652,7 +1652,7 @@ Bu işlem geri alınamaz!`))) return
                         Satış anında hesaplara dağıt
                       </label>
                       {accountMode && <>
-                        <p className="text-xs text-slate-400">Tam ödeme gerekir. Hesaplı satış düzenleme, iade ve iptal bu sürümde kapalıdır.</p>
+                        <p className="text-xs text-slate-400">Tam ödeme gerekir. Uygun IMEI’siz normal ürünlerde yönetici tam iade/iptal kaydedebilir. İkinci el cihaz iadesi, düzenleme, silme ve kısmi iade kapalıdır. Bankaya otomatik iade gönderilmez.</p>
                         {!saleAccounts && <p className="text-xs text-amber-400">{accountError || "Hesaplar yükleniyor..."}</p>}
                         {accountParts.map(p=>(
                           <div key={p.method} className="space-y-1 min-w-0">

@@ -1,0 +1,23 @@
+YEŞİLTAŞ ERP v100 FINAL.1
+Canlı v100-final üzerine yalnız açıklama düzeltmesi.
+
+Değişen üç dosya:
+app/dashboard/sales/page.tsx
+lib/version.ts
+public/version.json
+
+Yalnız Yeni Satış → Satış anında hesaplara dağıt seçeneğinin yardım
+metni güncellendi. Normal TL ürünlerde RC14 tam iade kapsamı korunur;
+sunucu uygunluk kontrolleri aynen devam eder. Bankaya gerçek iade göndermez.
+Yeni iade özelliği eklenmedi; hesaplı satış RPC'leri, stok, borç,
+POS ve kasa mantığı, diğer ekranlar ve tasarım değişmedi.
+
+GitHub projesinde v100-final üzerinde üç dosyayı aynı yollarla değiştir.
+npm run build ile doğrula, sonra Vercel yayını tamamlandığında
+Sistem sürümünün v100-final.1 olduğunu kontrol et.
+Yeni SQL yok. Eski temizleme, v95 denetimi veya geri yükleme çalıştırma.
+V100-FINAL.1-TEST-PROMPT.txt ile salt okunur son kontrolü yap.
+
+TS/TSX sözdizimi ve ZIP bütünlüğü yerelde kontrol edildi.
+Tam Next.js derleme ve canlı doğrulama bu paket hazırlanırken yapılmadı.
+Sunucu rol/eşzamanlılık ve atomik geri yükleme açık doğrulama kapsamıdır.
