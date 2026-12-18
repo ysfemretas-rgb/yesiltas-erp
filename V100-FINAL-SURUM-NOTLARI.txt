@@ -1,0 +1,36 @@
+YEŞİLTAŞ ERP v100 FINAL — Sürüm ve kabul notları
+
+Dayanak: kullanıcının sağladığı RC10.1, RC11, RC12.1, RC13, RC14 ve RC14.1
+canlı denetim raporları; FINAL-02.1 provası ve FINAL-03 SQL çıktısı.
+RC14.1'de sayaç farkı ve iptal edilmiş satış maliyeti gösterimi düzeldi.
+Aşağıdaki işlemler belirtilen test kapsamlarında doğrulandı:
+
+- Servis ücret/iskonto/işçilik doğrulaması, parça maliyet geçmişi, stok iadesi.
+- İlk ödemeli ve ödemesiz servis iptali; uygun tahsilat ve ters kayıt.
+- Normal TL rezervasyonun iskontosuz tam nakit satışa dönüşümü.
+- Hesaplı nakit, kart, havale ve çoklu ödeme; POS oranı, mükerrer komisyon
+  koruması, eski oran reddi, komisyon kaydı ve hesap etiketleri.
+- Normal ürünlerde hesaplı satışın tam iadesi; %0, komisyon iadesi varsa ve
+  yoksa örnekler; iade geçmişi ve asıl kayıtların korunması.
+- Cihaz masrafları, satış maliyet geçmişi, barkod, stok maliyeti mutabakatı.
+- Uygun TL tedarikçi alışına kargo/gümrük dağıtımı ve kalıcı aktarım.
+- 320/390/1366 CSS px temel pencereler ve RC14.1 sayaç/maliyet alanları.
+- 235 sentetik kayıt/bağlantı silindi. Denetim çıktısı:
+  CLEANUP_SUCCESS, rollback=false, outside_rows_unchanged=true,
+  repair_guard_enabled=true; 94 activity_log izi korundu.
+- Kalan değerler: 10 müşteri, 25 ürün, 8 satış, 6 servis, 19 alış,
+  26 kasa hareketi ve -15.291,18 TL net kasa.
+
+AÇIK / SINIRLI KAPSAM
+- Sunucu rol yetkileri, RPC tekrar ve eşzamanlılık testleri kapsamlı olarak
+  tamamlanmadı. Arayüz korumaları ve bazı hata/tekrar senaryoları görüldü;
+  bu, bütün negatif ve yarış senaryolarının bağımsız kanıtı değildir.
+- Atomik yedekten geri yükleme ve tam felaket kurtarma doğrulanmadı.
+  JSON dışa aktarımı tek başına atomik DB yedeği değildir; geri yükleme
+  davranışını değiştirmiyoruz. Canlıda geri yükleme başlatmayın.
+- Hesaplı satışın kısmi/IMEI/ikinci el iadesi, hesaba atanmış veya sonradan
+  tahsilatlı servis iptali, gerçek banka/POS iadesi doğrulanmadı/destek kapsamı
+  sınırlı. Mevcut sınırlar kaldırılmadı.
+- v95 sonucu belirsiz denetim yeniden gönderilmedi; eski güvenlik kilidi korunur.
+- Bu final yaması yalnız sürüm bilgisidir; Vercel derleme ve final canlı
+  salt okunur denetim henüz yapılmadı.

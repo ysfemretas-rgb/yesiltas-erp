@@ -1,0 +1,57 @@
+# Yeşiltaş ERP v100 FINAL — temizlik sonrası son kabul denetimi
+
+Canlı açık Yeşiltaş ERP'yi Computer Use ile bizzat denetle.
+Beklenen sürüm v100-final. RC14.1 iş mantığı değişmedi. FINAL-03 ile
+235 sentetik kayıt ve bağlantı kalıcı silindi; dış kayıtların değişmediği
+SQL çıktısıyla doğrulandı. 94 tarihsel activity_log izi özellikle korundu.
+
+KESİN KURALLAR: salt okunur çalış. Yeni satış, müşteri, servis, alış,
+ürün, tahsilat, iade, kasa hareketi, görev veya test kaydı oluşturma.
+Hiçbir kaydı düzenleme/silme; SQL veya RPC gönderme, geri yükleme, ödeme
+ve bildirim yapma. Eski v95 denetimini veya temizlik SQL'ini çalıştırma.
+Daha önce başarılı olan aktif işlemleri tekrarlama.
+
+1. Başlangıç ve temizlik sonrası mutabakat
+   - Ayarlar/Sistem sürümü v100-final.
+   - Müşteri 10, envanter 25, satış listesi 8, teknik servis 6, alış 19.
+   - Kasa 26 hareket, net -15.291,18 TL.
+   - Beklenen müşteri borcu 3.700 TL, tedarikçi borcu 5.450 TL.
+   - Beklenen satış geliri 500 TL, bekleyen satış tahsilatı 724,10 TL.
+   - Beklenen servis geliri 3.800 TL, bekleyen servis tahsilatı 2.375,90 TL.
+   - Envanter maliyeti eski v99 anında 20.417,00 TL; güncel kur farklıysa
+     USD kalemlerin kur etkisini ayır, değerleri zorla eşitleme.
+   - Gerçek işletme işlemi yapılmışsa farkı belgeleyip test başlangıcındaki
+     gerçek değerleri esas al. Farkı düzeltmek için kesinlikle yazma.
+2. Test kayıtlarının yokluğu
+   TEST_V100_RC2_261215134243_ önekiyle müşteri, tedarikçi, ürün ve görev
+   aramalarında aktif kayıt bulunmamalı. Önceden silinen sentetik YTS-0025/26/27
+   ve YTT-0010/11 artık listede olmamalı. Test POS, banka, nakit hesapları
+   bulunmamalı. Geçmiş log izleri tek başına artık işletme kaydı değildir.
+   Tüm ekranlarda test işaretli kayıtların yokluğu arayüz erişimiyle sınırlıdır.
+3. Menü ve rapor regresyonu
+   Ana Sayfa, Teknik Servis, Satışlar, Envanter, Kasa, Alışlar, Müşteriler,
+   Tedarikçiler, Garantiler, Randevular, Bugün, Görevler, Sarf, Demirbaşlar,
+   Raporlar ve Ayarlar ekranlarını aç. Hata, yükleme kilidi, boş durum,
+   kart/liste ve kaynak modül mutabakatına bak. Toplam Satış kartı ve
+   kart ayrıntısı listede görülen toplam satış adedi ile eşleşmeli; gelir
+   ve bekleyen tahsilat kartları matematiksel olarak doğru olmalı.
+   Kasa ve Raporlar net tutarları eşleşmeli.
+4. Salt okunur taslaklar (kaydetme)
+   Yeni Tamir'de -1 ücret, -1 işçilik ve %5 üstü iskonto engellenmeli;
+   0 ücret taslakta geçerli olmalı. Yeni Satış'ta %20 iskonto, geçersiz
+   ek maliyet ve satılabilir stok üstü adet engellenmeli. Mevcut ürün
+   maliyeti, kayıtlı satış maliyeti ve POS hesap alanlarını gözle.
+   Uygun hesap yoksa yeni hesap açma; ilgili senaryoya Test Edilemedi yaz.
+   Alış masraf dağıtımı önizlemesi mümkünse kaydetmeden kontrol et.
+   Taslakları kapat.
+5. Ayarlar/Sistem yedekleme ve test yönetimi
+   Geri yükleme başlatma; eski v95 isteğinin kilidi korunmalı.
+   JSON dışa aktarımının sınırı açıklanmalı. Yeni test temizlik isteği yok.
+6. 320/390/1366 CSS px gerçek genişliklerinde temel ekran ve formların
+   yatay belge taşmasını ölç; tablo iç kaydırmasını ayrı raporla.
+7. Başlangıç ve bitiş mutabakatı: kasa, stok, borç, servis, satış, alış ve
+   müşteri değerleri aynı kalmalı. Hata varsa ekran görüntüsü ve tekrar
+   adımları ver. Her sonucu Başarılı / Başarısız / Test Edilemedi olarak ayır.
+   Sunucu rol/eşzamanlılık, geri yükleme ve desteklenmeyen iade türleri bu
+   salt okunur denetimle geçmiş sayılmaz. Final kabul durumunu bu kapsamla
+   sınırlı raporla; tam güvenlik/geri yükleme onayı verme.

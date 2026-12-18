@@ -1,0 +1,20 @@
+YEŞİLTAŞ ERP — v100 FINAL | 18.12.2026
+
+Bu ZIP, canlıda doğrulanan v100-rc14.1 üzerine iki sürüm dosyası içeren
+güncelleme paketidir; tam proje veya sıfırdan kurulum değildir.
+
+1. GitHub main dalının RC14.1 kaynaklarını taşıdığını doğrula ve mevcut
+   commit'i koru. Güncel, doğrulanmış veritabanı yedeğini sakla.
+2. lib/version.ts ve public/version.json dosyalarını aynı yollarla değiştir.
+   Başka kaynak dosyası veya SQL değiştirilmez.
+3. npm run build ile derle. Başarılıysa GitHub'a aktar ve Vercel yayını
+   tamamlanınca Ayarlar/Sistem sürümünün v100-final olduğunu doğrula.
+4. V100-FINAL-TEST-PROMPT.txt metniyle salt okunur denetimi gerçekleştir.
+
+SQL YOK. FINAL-03 kalıcı temizlik başarıyla çalıştı; tekrar çalıştırma.
+Önceki RC8.1, RC10.1, RC12.1 ve RC13/14 SQL düzeltmeleri korunmalıdır.
+Bu sürüm herhangi bir veritabanı veya arayüz iş kuralı değiştirmez.
+Final etiketi, tüm olası kullanım senaryolarının test edildiği anlamına gelmez.
+
+Sorun halinde sadece iki sürüm dosyasını doğrulanmış RC14.1'e döndür.
+Veritabanını geri yüklemeye veya temizleme SQL'ini tekrarlamaya gerek yok.
