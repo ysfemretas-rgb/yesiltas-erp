@@ -1,0 +1,57 @@
+# Yeşiltaş ERP v100-RC14 — Aktif Computer Use testi
+Canlı açık uygulamayı bizzat test et. Kullanıcı yedeğini aldığını ve sentetik işlem yetkisini bildirdi.
+Yalnız TEST_V100_RC2_261215134243_ işaretli kayıtlar ve test hesapları kullanılabilir.
+Gerçek kayıtları değiştirme, hiçbir kayıt silme, bildirim/gerçek para gönderme, geri yükleme veya v95 isteği yapma.
+Her yazmadan önce ve sonra yenile. Beklenmeyen finans/stock farkında yeni yazmayı durdur,
+bağımsız salt okunur testleri tamamla. Önceki isteği körlemesine tekrarlama.
+Tam iade seçimi yalnızca sentetik banka iadesi varsayımıdır; gerçek POS işlemi yapma.
+
+1. Başlangıç: v100-rc14 ve güncel yedek. RC13 kapanışı:
+   Net kasa -8.218,87 TL, 65 hareket, müşteri borcu 4.106,50 TL, tedarikçi borcu 7.060 TL,
+   29 satış, alış stok maliyeti 25.709,23 TL, masraflar dahil 25.784,23 TL.
+   Nakit 240, banka 270, %2 POS 833, %0 POS 260. YTE-0039 stok 0, YTE-0027 stok 3.
+   Kur farkı varsa ayır. Gerçek kayıtlar değiştiyse yeni başlangıcı not et.
+2. Salt okunur: YTS-0025, 0026, 0027, 0028, 0029'un kasa gelirleri doğru test hesap adı ile gösterilmeli;
+   POS komisyon giderleri de kendi POS hesabında. Atanmamış olan YTS-0030 klasik rezervasyon
+   satışının mevcut grubu değişmemeli. Kasa filtreleri ve aramada test hesap ismi çalışmalı.
+   YTS-0025 %2/7 TL, YTS-0026 %2/3 TL, YTS-0027 %0/0 TL satış detayında görünmeli.
+   Genel net ve hareket sayısı değişmemeli.
+3. YTS-0025: test müşteri, normal IMEI'siz test ürününü teyit et. Tam iade/iptal başlat,
+   komisyon bankadan sentetik olarak geri alınmış senaryosu için EVET, neden RC14_TEST_TAM_KART.
+   İptal etmeden önce bir kez Vazgeç ile kayıtlar aynı kalsın. Sonra tek onayla kaydet.
+   Beklenen: 350 TL gider + 7 TL komisyon ters geliri, net -343 TL, POS -343, stok +1.
+   Orijinal 350/7 hareketleri korunur. Satış İptal, ikinci çağrı UI'da kapalı; gelir/gider
+   tekrar eşleştirme/manuel komisyon/düzenleme/silme ile değiştirilemez.
+4. YTS-0026: 100 nakit / 150 POS / 100 banka tam iade. Komisyon geri alınmadı = HAYIR.
+   Neden RC14_TEST_COKLU. Beklenen üç gider (100,150,100); net -350, nakit -100,
+   POS -150, banka -100, stok +1. 3 TL orijinal komisyon gideri ve 12,50 TL kayıtlı
+   manuel maliyet geçmişte kalır; bu iki kalem için yeni hayali kasa hareketi yok.
+   Yenilemede iptal görünür, komisyon oranı/tutarı ve hesapları geçmişte korunur.
+5. YTS-0027 %0 POS tam iade: 130 TL gider, net -130, %0 POS -130, stok +1, komisyon iadesi yok.
+   Üç iade toplam net -823 TL, 6 yeni kasa hareketi, satış sayısı değişmez.
+   Beklenen (başlangıç eşleşmişse) net -9.041,87 TL, 71 hareket, tedarikçi/müşteri borçları aynı,
+   nakit 140, banka 170, %2 POS 340, %0 POS 130; YTE-0039 stok 2, YTE-0027 stok 4.
+   Başka işlem yoksa envanter alış maliyeti +680 TL (iki 280 TL, bir 120 TL).
+6. Yeni TEST servis oluştur: teslim edilmemiş, işçilik boş, uygun sentetik yedek parça 1 adet,
+   net ücret 169 TL, kısmi doğrudan ilk ödeme 50 TL (hesaba eşleştirme yok).
+   Beklenen +50 TL kasa, +119 TL müşteri borcu, stok -1. Kayıt ve UUID'leri not et.
+   Tek iptal: 50 TL ters gider, kalan 0, ücret 0, stok +1, borç -119; ilk gelir geçmişte durur.
+   Kasa ve borç başlangıç değerine döner, toplam hareket +2. İptal işareti korunsun.
+   Aynı senaryo dışında mevcut ödemeli YTT-0009'da iptal deneme; sonraki tahsilatlı servis bu
+   sürümde kapsam dışı, sadece gerekçeyi raporla.
+7. Negatif/duble koruma: yeniden açılmış iptal satışlarında ve serviste düğme görünmesin.
+   RC14 ters kasa hareketleri Kasa ve Hesap Yönetimi'nde değiştirilemez, yeni POS ücreti çıkmaz.
+   Yetkisiz rol, RPC çift istek, eşzamanlılık doğrudan sınanabiliyorsa yalnız sentetik veriyle
+   test et, erişim yoksa Test Edilemedi yaz. Yeni gerçek kayıt açma veya izin değiştirme.
+8. RC13 hesaplı yeni satışın taslak işleyişi, %5 iskonto, stok sınırı, oran değişim reddi,
+   RC11 gelirleri, RC10 rezervasyon geçmişi, RC12.1 maliyet aktarımı, RC8.1 tahsilat/ters gider,
+   RC9.1 YTT-0010 iptali salt okunur regresyon. YTS-0019 300/200, YTS-0020/0024
+   305,78/44,22, ALS-20261218-1494 ve 133,33/266,67 maliyetleri korunmuş olmalı.
+9. 320, 390, 1366 CSS px: satış detay/iade penceresi, kasa hesap etiketleri, servis iptali,
+   tablo içi kaydırma ve sayfa/pencere taşması ayrı ölç. Hata varsa görüntü ekle.
+
+Rapor: Başarılı/Başarısız/Test Edilemedi/Kapsam Dışı; beklenen ve gözlenen değerler, satış/servis,
+stok ve kasa UUID'leri, hesap başlangıç/bitiş, kasa toplamı, müşteri/tedarikçi borcu. Kullanıcıya
+manuel test yaptırma. Test kayıtlarını silme. Kısmi ürün iadesi, IMEI/ikinci el iadesi,
+hesaplı veya sonradan tahsilatlı servis iptali, gerçek banka iadesi kapsam dışıdır.
+Final onayı verme; henüz doğrulanmamış sunucu testlerini başarılı sayma.

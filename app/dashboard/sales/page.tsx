@@ -1,5 +1,6 @@
 "use client"
 
+import { refundPlanRc14 } from "@/lib/refundPlanRc14"
 import { accountCommissionRc13 } from "@/lib/accountSaleMathRc13"
 import { accountKind, methodLabel, loadSaleAccounts, createAccountSale, isRC13Sale, recordedParts, type AccountMethod, type AccountPart, type SaleAccount } from "@/lib/accountSaleRc13"
 import { eligibleDeviceCost } from "@/lib/deviceCostEligibility"
@@ -982,7 +983,36 @@ Bu işlem geri alınamaz!`))) return
     try {
     const sale = sales.find(s => s.id === saleId)
     if (!sale || sale.status === "cancelled") return
-    if (isRC13Sale(sale)) { showToast("Hesaplı satış iptali henüz desteklenmiyor.", "error"); return }
+    if (isRC13Sale(sale)) {
+      if (!isManager) { showToast("Yönetici yetkisi gerekli.", "error"); return }
+      const parts = recordedParts(sale)
+      const { fee } = refundPlanRc14(parts,false)
+      let refundFee = false
+      if (fee > 0) {
+        const answer = await appPrompt(`POS komisyonu ${formatCurrency(fee)}. Banka komisyonu gerçekten iade ettiyse EVET, etmediyse HAYIR yazın. Bu işlem bankaya iade talebi göndermez.`, "HAYIR")
+        if (answer === null) return
+        const choice = answer.trim().toLocaleUpperCase("tr-TR")
+        if (choice !== "EVET" && choice !== "HAYIR") { showToast("EVET veya HAYIR yazın.", "error"); return }
+        refundFee = choice === "EVET"
+      }
+      const reason = await appPrompt("Tam iade/iptal nedeni (opsiyonel, en fazla 500 karakter):", "")
+      if (reason === null) return
+      if (reason.length > 500) { showToast("İptal nedeni en fazla 500 karakter.", "error"); return }
+      const plan = refundPlanRc14(parts,refundFee)
+      const distribution = parts.map(p=>`${p.accountName}: ${formatCurrency(p.amount)}`).join("\n")
+      if (!(await appConfirm(`Tam satış iadesi kaydedilsin mi?\nMüşteriye iade: ${formatCurrency(sale.totalAmount)}\n${distribution}\nKomisyon iadesi: ${formatCurrency(plan.feeRefund)}\nNet kasa etkisi: ${formatCurrency(plan.cashDelta)}\nÜrünler stoğa döner. Bu işlem gerçek ödeme göndermez; gerçekleşmiş iadeyi kaydeder.`))) return
+      try {
+        const {data,error} = await supabase.rpc("cancel_account_sale_rc14",{p_sale:sale.id,p_date:localDateStr(),p_refund_fee:refundFee,p_reason:reason.trim()})
+        if (error) throw error
+        if (data?.id !== sale.id || data?.sale_status !== "cancelled") throw new Error("İptal sonucu doğrulanamadı.")
+        const updated: Sale = {...sale,status:"cancelled"}
+        setSales(prev=>prev.map(s=>s.id===sale.id?updated:s))
+        setViewSale(prev=>prev?.id===sale.id?updated:prev)
+        fetchSelectableInventory().then(setProducts).catch(console.error)
+        showToast("Tam iade kaydedildi. Stok ve kasa hareketlerini yenileyin.", "success")
+      } catch (e:any) { showToast(e?.message || "İade doğrulanamadı; kayıtları yenileyin.", "error") }
+      return
+    }
 
     if (!(await appConfirm(`🚫 Bu satış iptal / iade edilsin mi?
 
@@ -1813,8 +1843,9 @@ Bu işlem geri alınamaz!`))) return
                 </div>
               )}
               {isRC13Sale(viewSale) && <div className="space-y-1 rounded border border-slate-700 p-2 text-xs text-slate-300">
-                {recordedParts(viewSale).map(p=><p key={p.method} className="break-words">{methodLabel[p.method]} · {p.accountName} · {formatCurrency(p.amount)}{p.method==="card"?` · Komisyon: ${formatCurrency(p.fee)}`:""}</p>)}
-                <p className="text-amber-400">Hesaplı satış: düzenleme, silme ve iade/iptal henüz desteklenmiyor.</p>
+                {recordedParts(viewSale).map(p=><p key={p.method} className="break-words">{methodLabel[p.method]} · {p.accountName} · {formatCurrency(p.amount)}{p.method==="card"?` · Komisyon (%${p.rate}): ${formatCurrency(p.fee)}`:""}</p>)}
+                <p className="text-amber-400">{viewSale.status==="cancelled" ? "Tam iade kaydedildi; asıl ödeme ve komisyon bilgileri geçmişte korunur." : "Hesaplı satış: yalnız normal ürünlerde tam iade/iptal desteklenir; düzenleme, silme ve kısmi iade kapalıdır."}</p>
+                {isManager && viewSale.status!=="cancelled" && <Button size="sm" variant="outline" className="border-amber-600 text-amber-300" onClick={()=>handleCancelSale(viewSale.id)}>Tam iade / iptal</Button>}
               </div>}
               <div className="flex gap-2 flex-wrap pt-1">
                 <Button size="sm" variant="outline" className="border-green-600 text-green-400" onClick={() => sendWhatsApp(viewSale)}><MessageCircle className="w-3 h-3 mr-1" />WhatsApp</Button>
@@ -2077,14 +2108,14 @@ Bu işlem geri alınamaz!`))) return
                       <Shield className="w-3 h-3 mr-1" />Garanti
                     </Button>
                     )}
-                    {sale.status !== "cancelled" && !isRC13Sale(sale) && (
+                    {sale.status !== "cancelled" && (!isRC13Sale(sale) || isManager) && (
                     <Button 
                       size="sm" 
                       variant="outline" 
                       className="border-amber-600 text-amber-400 hover:text-amber-300 hover:bg-amber-500/10" 
                       onClick={() => handleCancelSale(sale.id)}
                     >
-                      <Ban className="w-3 h-3 mr-1" />İptal
+                      <Ban className="w-3 h-3 mr-1" />{isRC13Sale(sale)?"Tam iade / iptal":"İptal"}
                     </Button>
                     )}
                   </div>

@@ -14,7 +14,7 @@ import { localDateStr } from "@/lib/dates"
 import { Toast, useToast } from "@/components/toast"
 import { usePageAccess } from "@/hooks/usePageAccess"
 import { useIsManager } from "@/hooks/useIsManager"
-import { Repair, RepairPart, fetchRepairs, createRepair, updateRepair, deleteRepair, changeRepairParts, cancelUnpaidRepairRc9 } from "@/lib/repairs"
+import { Repair, RepairPart, fetchRepairs, createRepair, updateRepair, deleteRepair, changeRepairParts, cancelUnpaidRepairRc9, cancelPaidRepairRc14 } from "@/lib/repairs"
 import { repairFeeError, parseRepairFee, repairDiscountError, parseRepairDiscount, repairDiscountLimit } from "@/lib/repairFee"
 import { partFeeChange, savedPartValue, roundMoney } from "@/lib/repairPartPricing"
 import { InventoryItem, fetchSelectableInventory } from "@/lib/inventory"
@@ -679,15 +679,20 @@ function RepairsPageContent() {
   }
 
   const handleCancelRepairRc9 = async (repair: Repair) => {
-    if (!(await appConfirm("Ödemesiz servis iptal edilecek. Parçalar stoğa dönecek, borç kapanacak ve geçmiş saklanacak. Devam edilsin mi?"))) return
+    if (partBusy.current || !isManager) return
+    partBusy.current = true
     try {
-      const updated = await cancelUnpaidRepairRc9(repair)
+      const message = repair.paid > 0
+        ? `${formatCurrency(repair.paid)} müşteriye iade edilmiş olmalıdır. İade ve ${formatCurrency(repair.remaining)} kalan borcun kapanışı kaydedilecek; parçalar stoğa dönecek. Sadece doğrudan, hesaba atanmamış ilk ödeme desteklenir. Devam edilsin mi?`
+        : "Ödemesiz servis iptal edilecek. Parçalar stoğa dönecek, borç kapanacak ve geçmiş saklanacak. Devam edilsin mi?"
+      if (!(await appConfirm(message))) return
+      const updated = repair.paid > 0 ? await cancelPaidRepairRc14(repair, localDateStr()) : await cancelUnpaidRepairRc9(repair)
       setRepairs(old => old.map(r => r.id === updated.id ? updated : r))
       fetchSelectableInventory().then(setStockItems).catch(console.error)
       showToast("Servis iptal edildi.", "success")
     } catch (e) {
       showToast((e as { message?: string })?.message || "Servis iptal edilemedi.", "error")
-    }
+    } finally { partBusy.current = false }
   }
 
   const handleDeleteRepair = async (id: string) => {
@@ -1761,7 +1766,7 @@ function RepairsPageContent() {
                     >
                       <Pencil className="w-3 h-3 mr-1" />Düzenle
                     </Button>
-                    {isManager && repair.paid === 0 && repair.status !== "completed" && <Button size="sm" variant="outline" onClick={() => handleCancelRepairRc9(repair)}>Servisi iptal et</Button>}
+                    {isManager && repair.status !== "completed" && (repair.paid === 0 || (["cash","partial"].includes(repair.paymentType) && repair.remaining >= 0 && !(repair.laborCost || 0))) && <Button size="sm" variant="outline" onClick={() => handleCancelRepairRc9(repair)}>Servisi iptal et</Button>}
                     {isManager && (
                     <Button
                       size="sm"

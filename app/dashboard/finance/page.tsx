@@ -1,6 +1,7 @@
 "use client"
 
 import { supabase } from "@/lib/supabase"
+import { fetchFinanceMetaRc14, type FinanceMeta } from "@/lib/financeLabelsRc14"
 import { NamedAccounts } from "@/components/finance/NamedAccounts"
 import { appConfirm } from "@/lib/appDialogs"
 import { StatListDialog, StatRow } from "@/components/StatListDialog"
@@ -52,6 +53,18 @@ export default function FinancePage() {
   const isManager = useIsManager()
   const [statKey, setStatKey] = useState<string | null>(null)
   const [transactions, setTransactions] = useState<Transaction[]>([])
+  const [financeMeta,setFinanceMeta]=useState<FinanceMeta|null>(null)
+  const [metaError,setMetaError]=useState(false)
+  useEffect(()=>{
+    let active=true
+    setFinanceMeta(null);setMetaError(false)
+    if (isManager) fetchFinanceMetaRc14().then(m=>{if(active)setFinanceMeta(m)}).catch(e=>{console.error(e);if(active)setMetaError(true)})
+    return ()=>{active=false}
+  },[transactions,isManager])
+  const groupOf=(t:Transaction):FinanceAccount=>financeMeta?.names[t.id]?.kind ?? accountOf(t.account)
+  const labelOf=(t:Transaction)=>financeMeta?.names[t.id]?.name ?? (isManager && !financeMeta ? (metaError?"Hesap bilgisi okunamadı":"Hesap bilgisi yükleniyor") : accountLabels[groupOf(t)])
+  const lockedMovement=(t:Transaction)=>isManager && (!financeMeta || financeMeta.protectedIds.has(t.id))
+
   const [filterAccount, setFilterAccount] = useState("all")
   const savingRef = useRef(false)
   const [saving, setSaving] = useState(false)
@@ -115,8 +128,8 @@ export default function FinancePage() {
     const matchesCategory = filterCategory === "all" || t.category === filterCategory
     const matchesSource = filterSource === "all" || t.source === filterSource
     const matchesSearch = t.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (t.customer && t.customer.toLowerCase().includes(searchTerm.toLowerCase()))
-    return (filterAccount === "all" || accountOf(t.account) === filterAccount) && matchesType && matchesCategory && matchesSource && matchesSearch
+      (t.customer && t.customer.toLowerCase().includes(searchTerm.toLowerCase())) || labelOf(t).toLowerCase().includes(searchTerm.toLowerCase())
+    return (filterAccount === "all" || groupOf(t) === filterAccount) && matchesType && matchesCategory && matchesSource && matchesSearch
   })
 
   const todayStr = localDateStr()
@@ -126,7 +139,8 @@ export default function FinancePage() {
       "Tarih": t.date,
       "Tür": t.type === "income" ? "Gelir" : "Gider",
       "Kategori": t.category,
-      "Hesap grubu": accountLabels[accountOf(t.account)],
+      "Hesap grubu": accountLabels[groupOf(t)],
+      "Hesap adı": labelOf(t),
       "Açıklama": t.description,
       "Müşteri/Tedarikçi": t.customer || "",
       "Kaynak": t.source === "sale" ? "Satış" : t.source === "repair" ? "Tamir" : "Manuel",
@@ -142,7 +156,7 @@ export default function FinancePage() {
   const totalExpense = allTotals.expense
   const balance = allTotals.net
 
-  const accountTotals = Object.entries(accountLabels).map(([key, label]) => ({ key, label, ...netTotals(transactions.filter(t => accountOf(t.account) === key)) }))
+  const accountTotals = Object.entries(accountLabels).map(([key, label]) => ({ key, label, ...netTotals(transactions.filter(t => groupOf(t) === key)) }))
   const filterCategories = Array.from(new Set([...categories, ...transactions.map(t => t.category).filter(Boolean)]))
   const incomeByCategory = transactions
     .filter(t => t.type === "income")
@@ -237,7 +251,7 @@ export default function FinancePage() {
 
   const handleDeleteTransaction = async (id: string) => {
     const t = transactions.find(tx => tx.id === id)
-    if (!t || isRc8Protected(t)) return
+    if (!t || isRc8Protected(t) || lockedMovement(t)) return
     if (!(await appConfirm(`\u{26A0} *${t.description}* işlemini silmek istediğinize emin misiniz?\n\nBu işlem geri alınamaz!`))) return
     try {
       await deleteTransaction(id)
@@ -251,7 +265,7 @@ export default function FinancePage() {
   }
 
   const openEditDialog = (transaction: Transaction) => {
-    if (isRc8Protected(transaction)) return
+    if (isRc8Protected(transaction) || lockedMovement(transaction)) return
     setEditAmountText(String(transaction.amount))
     setEditingTransaction({ ...transaction })
     setIsEditOpen(true)
@@ -504,7 +518,7 @@ export default function FinancePage() {
   return <StatListDialog open={!!def} onOpenChange={(o) => { if (!o) setStatKey(null) }} title={def?.title || ""} rows={def?.rows || []} summary={def?.summary} />
 })()}
 
-      <Card className="bg-slate-900 border-slate-700"><CardHeader><CardTitle className="text-white text-sm">Hesap gruplarına göre hareketler</CardTitle><p className="text-xs text-slate-400">Açılış bakiyesi veya banka mutabakatı değildir. Eski ve otomatik hareketler atanmamış kalır.</p></CardHeader><CardContent><div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">{accountTotals.map(a => <button type="button" key={a.key} onClick={() => setFilterAccount(a.key)} className="text-left rounded-lg bg-slate-800 p-3 text-slate-200 min-w-0"><div>{a.label}</div><div className="font-semibold break-words">{formatCurrency(a.net)}</div><div className="text-xs">Gelir {formatCurrency(a.income)} / Gider {formatCurrency(a.expense)}</div></button>)}</div><div className="mt-3"><Select value={filterAccount} onValueChange={setFilterAccount}><SelectTrigger className="bg-slate-800 border-slate-600 text-white"><SelectValue /></SelectTrigger><SelectContent className="bg-slate-800 border-slate-600"><SelectItem value="all" className="text-white">Tüm hesap grupları</SelectItem>{Object.entries(accountLabels).map(([key,label]) => <SelectItem key={key} value={key} className="text-white">{label}</SelectItem>)}</SelectContent></Select></div></CardContent></Card>
+      <Card className="bg-slate-900 border-slate-700"><CardHeader><CardTitle className="text-white text-sm">Hesap gruplarına göre hareketler</CardTitle><p className="text-xs text-slate-400">Açılış bakiyesi veya banka mutabakatı değildir. Yönetici için eşleştirilmiş hesaplar kendi grubunda gösterilir; eşleştirilmemiş eski hareketler mevcut grubunda kalır.</p></CardHeader><CardContent><div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">{accountTotals.map(a => <button type="button" key={a.key} onClick={() => setFilterAccount(a.key)} className="text-left rounded-lg bg-slate-800 p-3 text-slate-200 min-w-0"><div>{a.label}</div><div className="font-semibold break-words">{formatCurrency(a.net)}</div><div className="text-xs">Gelir {formatCurrency(a.income)} / Gider {formatCurrency(a.expense)}</div></button>)}</div><div className="mt-3"><Select value={filterAccount} onValueChange={setFilterAccount}><SelectTrigger className="bg-slate-800 border-slate-600 text-white"><SelectValue /></SelectTrigger><SelectContent className="bg-slate-800 border-slate-600"><SelectItem value="all" className="text-white">Tüm hesap grupları</SelectItem>{Object.entries(accountLabels).map(([key,label]) => <SelectItem key={key} value={key} className="text-white">{label}</SelectItem>)}</SelectContent></Select></div></CardContent></Card>
       <div className="grid gap-4 md:grid-cols-2">
         <Card className="bg-slate-900 border-slate-700">
           <CardHeader>
@@ -609,7 +623,7 @@ export default function FinancePage() {
                 <div className="col-span-2 font-medium text-white truncate">{transaction.description}</div>
                 <div className="col-span-2">
                   <Badge variant="outline" className="border-slate-600 text-slate-400">{transaction.category}</Badge>
-                  <Badge variant="outline" className="border-slate-600 text-slate-400">{accountLabels[accountOf(transaction.account)]}</Badge>
+                  <Badge variant="outline" className="border-slate-600 text-slate-400 max-w-full whitespace-normal break-all">{labelOf(transaction)}</Badge>
                 </div>
                 <div className="col-span-1 text-slate-400">{transaction.date}</div>
                 <div className="col-span-2 text-slate-400 truncate">{transaction.customer || "-"}</div>
@@ -628,7 +642,7 @@ export default function FinancePage() {
                   </Badge>
                 </div>
                 <div className="col-span-1 text-center flex justify-center gap-1">
-                  {isRc8Protected(transaction) ? (
+                  {lockedMovement(transaction) ? <span className="text-xs text-slate-500">Kilitli</span> : isRc8Protected(transaction) ? (
                     isRc8Collection(transaction) && isManager ? <Button variant="outline" size="sm" disabled={isRc8Cancelled(transaction)} onClick={() => cancelCollection(transaction)} className="h-7 px-1 text-xs">{isRc8Cancelled(transaction) ? "İptal edildi" : "İptal"}</Button> : null
                   ) : <Button
                     variant="outline"
@@ -638,7 +652,7 @@ export default function FinancePage() {
                   >
                     <Pencil className="h-3 w-3" />
                   </Button>}
-                  {isManager && !isRc8Protected(transaction) && (
+                  {isManager && !isRc8Protected(transaction) && !lockedMovement(transaction) && (
                   <Button
                     variant="outline"
                     size="sm"

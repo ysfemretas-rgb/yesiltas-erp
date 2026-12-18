@@ -294,3 +294,13 @@ export async function cancelUnpaidRepairRc9(repair: Repair): Promise<Repair> {
   if (!data) throw new Error("İptal sonucu alınamadı; yenileyin.")
   return fromRow(data)
 }
+
+export async function cancelPaidRepairRc14(repair: Repair, date: string): Promise<Repair> {
+  const { data, error } = await supabase.rpc("cancel_paid_repair_rc14", {
+    p_id: repair.id, p_cost: repair.cost, p_paid: repair.paid, p_remaining: repair.remaining,
+    p_parts: repair.parts || [], p_date: date,
+  })
+  if (error) throw error
+  if (!data || data.id !== repair.id || !data.cancelled_at_rc9) throw new Error("İptal sonucu doğrulanamadı; yenileyin.")
+  return fromRow(data)
+}

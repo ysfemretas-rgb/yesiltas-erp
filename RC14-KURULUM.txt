@@ -1,0 +1,38 @@
+YEŞİLTAŞ ERP v100-RC14 — RC13 üzerine sınırlı güncelleme (18.12.2026)
+
+1. Güncel yedeği alın. RC13 canlı testinin başarılı olduğunu doğrulayın.
+2. Supabase SQL Editor: supabase-v100-rc14.sql dosyasının tamamını bir defada çalıştırın.
+   SQL BEGIN/COMMIT içindedir. Hata olursa dağıtım yapmayın ve hata metnini iletin.
+   RC10.1, RC12.1, RC13 ve RC9.1 geçmiş SQL'lerini yeniden çalıştırmayın.
+   Kurulum eski satış, kasa, senaryo veya müşteri kayıtlarını değiştirmez.
+3. app/, components/, lib/, public/ klasörlerinin içeriğini mevcut GitHub projesiyle aynı
+   yollarla birleştirin. Paket tam proje değildir. Diğer dosyaları ve SQL'leri silmeyin.
+4. npm run build çalıştırın. Başarılı ise commit/push ve Vercel yayını. Menü v100-rc14 olmalı.
+5. RC14-TEST-PROMPT.txt ile yalnız sentetik kayıtları aktif test edin.
+   RC14-KONTROL.sql sadece okuma amaçlıdır; isteğe bağlı olarak SQL Editor'de çalıştırılabilir.
+
+DEĞİŞİKLİKLER:
+- Kasa: yönetici için gerçek hesap adı ve grubu, arama/filtre/Excel; eski eşleşmemiş hareketler
+  eski grubunda kalır. Yönetici olmayan roller mevcut RLS sınırında kalır, hesap adları gösterilmez.
+  Veriler okunamazsa yöneticiye hata gösterilir, düzenleme/silme kilitlenir.
+- Satış detayı: tarihi POS oranı ve komisyonu. Güncel hesap oranı geçmişi değiştirmez.
+- RC13 normal, IMEI'siz ürün ve tam ödemeli satışta tam iade/iptal: her ödeme kendi hesabında gider,
+  POS komisyonu gerçekten iade edildiyse ayrı ters gelir, aksi halde gider korunur. Orijinal
+  hareketler durur. Stok yalnız bir kez iade edilir; satış İptal olarak kalır.
+  Bu bir banka/POS para transferi değildir; gerçekleşmiş iadenin ERP kayıt işlemidir.
+  Manuel ek maliyet için gerçek kasa hareketi yoktur, iade sırasında hayali hareket oluşturulmaz.
+- RC14 ters hareketler ve asıl kayıtları kilitli; yeni manuel komisyon veya eşleştirme yapılamaz.
+- Ödemeli servis: teslim edilmemiş, işçilik maliyeti 0/boş, doğrudan ilk nakit/kısmi ödeme,
+  tek eşleşen atanmamış kasa geliri ve ayrı borç/tahsilat günlüğü olmayan servislerde iptal.
+  Alınan tutar kadar ters gider, kalan cihaz borcu 0 ve parçalar stokta; RC9.1 iptal işareti korunur.
+- Eski RC9 ödemesiz servis iptali ve klasik satış akışı değiştirilmedi.
+
+KAPSAM DIŞI: Hesaplı satışta kısmi ürün iadesi, IMEI/seri numaralı ve ikinci el cihaz iadesi;
+sonradan tahsilatlı, hesaba atanmış, teslim edilmiş veya işçilik maliyeti olan servis iptali;
+otomatik gerçek banka iadesi, veri temizliği, yedek geri yükleme. Bu yollar kapalı veya SQL'de reddedilir.
+Role/RLS ve eşzamanlılık canlı doğrulanmadı. Kasa grubunun neti hareketler üzerinden hesaplanır,
+transferler yalnız Hesap Yönetimi içindeki bağımsız hesap bakiyesinde yer alır.
+
+DOĞRULAMA: 8 TS/TSX dosyasının Babel sözdizimi kontrolü geçti. 6 iade önizleme hesabı Node 24
+üzerinde geçti. ZIP bütünlüğü kontrol edildi. Tam TypeScript/Next.js derlemesi, gerçek PostgreSQL
+fonksiyon çalıştırması, browser, rol ve eşzamanlılık burada test edilmedi. Final kabulü değildir.
