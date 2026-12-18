@@ -1,0 +1,56 @@
+# Yeşiltaş ERP v100-RC13 — Aktif test (Computer Use)
+Açık canlı ERP uygulamasını Computer Use ile bizzat test et; kullanıcıya manuel test yaptırma.
+Kullanıcı canlı sentetik işlemlere izin verdi ve yedeğini aldı. Yalnız TEST_V100_RC2_261215134243_ işaretli
+müşteri, ürün, hesap ve açıklamalarla işlem yap. Gerçek müşteri/ürün/hesap kullanma, bildirim gönderme,
+hiçbir kayıt silme, geri yükleme veya v95 denetimi yapma. Uygun sentetik stok yoksa yeni sentetik TL ürün
+ve sentetik tedarikçiden veresiye alış oluştur; bunun stok ve borç etkisini ayrıca kaydet.
+Önce mevcut test hesaplarını ve ürünleri incele, uygun olanları kullan. Her yazmadan önce/sonra yenile.
+Beklenmeyen finans/stock farkında yeni finansal işlemleri durdur, diğer bağımsız salt okunur kontrolleri tamamla.
+Hata/timeout durumunda aynı isteği körlemesine tekrarlama. Kayıt kimliklerini kaydet.
+
+1. Başlangıç: v100-rc13 ve güncel yedek. RC12.1 kapanışı: net kasa -9.428,87 TL, 55 kasa hareketi,
+   müşteri borcu 4.106,50 TL, tedarikçi borcu 6.500 TL, 23 satış, alış stok maliyeti 26.189,23 TL,
+   masraflar dahil 26.264,23 TL. Kur değişimini ayrı hesapla; gerçek işletme değişikliklerini raporla.
+   Testlere başlarken Nakit/Banka/POS hesaplarının başlangıç bakiyesini not et.
+2. Hesap yönetiminde mevcut sentetik RC11 POS (%2) ve RC11_POS_KAPALI (%0), test nakit ve
+   test banka hesaplarını tanımla/seç. Hesap isimlerini ve UUID görünüyorsa UUID'lerini yaz.
+3. 350 TL tam kart satış: yönetici olarak Yeni Satış > Kart > Satış anında hesaplara dağıt.
+   %2 test POS seç. Seçim yokken Satışı Tamamla pasif olmalı. Sepet 350 ise 7 TL komisyon ve
+   343 TL net kart; satış katkısı 350 - kayıtlı ürün maliyeti - 7 (varsa manuel ek maliyet ayrıca).
+   Kaydet. Tam yenileme: tek satış, fiziksel stok tam 1 birim azalır (tek ürün), +350 gelir,
+   -7 gider; net kasa ve POS +343. Borç değişmez. Hesap eşleştirme ve manuel komisyon listesinde
+   RC13 gelir/gideri görünmez. Satış detayında hesap, oran ve tutar kalıcı, komisyon tek.
+4. 350 TL çoklu ödeme: 100 nakit, 150 kart, 100 havale, %2 test POS. Hesap modunu aç ve her
+   tutara uygun test hesabı seç. Bir hesap eksik veya toplam 349,99/350,01 iken düğme pasif olmalı.
+   Negatif, harfli, üç ondalıklı tutar reddedilmeli; 12,50 ve 12.50 geçerli olmalı.
+   İsteğe bağlı 12,50 TL ek maliyet gir. Geçerli dağılımı kaydet:
+   3 gelir (100/150/100), tek 3 TL POS gideri; toplam +347 net kasa, nakit +100,
+   POS +147, banka +100. Müşteri borcu değişmez; stok yalnız satış adedi kadar azalır.
+   Katkı = 350 - kayıtlı maliyet - 3 - varsa 12,50; 12,50 TL manuel ek maliyet kasa gideri oluşturmaz.
+   Yenile ve satış detayındaki dağılımı doğrula. Yüzde 2 komisyonu yalnız 150 TL kart payından hesapla.
+5. %0 test POS'a 130 TL tam kart satışı: tek gelir +130, POS +130, gider yok. RC13 gelirinin
+   manuel komisyon veya taşıma seçeneği yok; %0 geçmişi sonradan oran değişse bile değişmemeli.
+6. Ayrı küçük sentetik tam nakit ve tam havale satışlarında seçilen hesap bakiyesi brüt tutar
+   kadar artsın, POS gideri olmasın. Hesap modu kapalı mevcut akışın taslakta korunduğunu kontrol et.
+7. Mükerrer işlem: sentetik uygun stok ile tek kayıt sırasında hızlı çift tıklama; tek satış ve tek
+   stok düşümü hedeflenir. İki sekmede POS oranı değişirse eski oranlı taslağın sunucuda reddini
+   dene; kısmi satış/kasa/stok sonucu oluşmamalı. Oranı eski değerine getir. Yalnız test hesabı.
+   UI ile aynı RPC UUID ve farklı payload doğrulanamıyorsa "Test Edilemedi" olarak bildir,
+   yeni finansal istek gönderme. Yetkisiz oturum varsa yalnız sentetik hesap modunun erişimini dene;
+   mevcut gerçek kullanıcıların yetkisini değiştirme.
+8. RC13 hesaplı satışın Düzenle/İade/İptal/Sil koruması: UI engelli/kapalı olmalı. Bu sürümde
+   hesap bazlı ters kayıt desteklenmez; gerçek iptal veya silme yapma. Eski satışların durumuna dokunma.
+9. Regresyon: ALS-20261218-1494 maliyet aktarımı tamamlandı; YTE-0037 ve YTE-0038 maliyetleri
+   133,33 / 266,67; yeni aktarım yapma. YTS-0020/0024 maliyet 305,78, katkı 44,22;
+   YTS-0019 300/200; YTT-0010 iptal; YTT-0009 86 ödenen/56,50 kalan; RC11 POS gelirleri
+   mükerrer listede yok. %20 iskonto engelli, satılabilir stok sınırı geçerli. Uygun TEST normal
+   TL ürünü varsa yeni rezervasyonu tek nakit satışa dönüştür, fiziksel/rezerve/satılabilir değişimini
+   ve özellikle 4 ondalıklı stok maliyetini kontrol et. Uygun ürün yoksa raporla.
+10. Gerçek 320, 390, 1366 CSS px: satış hesap seçimleri, çoklu ödeme, katkı/uyarı, hesap
+    yönetimi ve satış detayı. Sayfa/pencere taşmasını ve tablo içi kaydırmayı ayrı ölç.
+
+RAPOR: Başarılı / Başarısız / Test Edilemedi / Kapsam Dışı olarak her adımı sınıflandır.
+Beklenen ve gözlenen tutarları, satış kodu/UUID, kasa gelir/gider UUID, hesap UUID, ürün ve stok
+hareketi bilgilerini yaz. Başlangıç/bitiş toplamlarını ve her yeni işlemin etkisini karşılaştır.
+Kapsanmayan sunucu/rol/eşzamanlılık testlerini geçti sayma. Hata ekranını ekle. Tüm test kayıtları
+son temizlik için sistemde kalsın. RC13 hesaplı satış iptal/geri alma geliştirilmedi; final onayı verme.

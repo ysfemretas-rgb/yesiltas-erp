@@ -1,5 +1,7 @@
 "use client"
 
+import { accountCommissionRc13 } from "@/lib/accountSaleMathRc13"
+import { accountKind, methodLabel, loadSaleAccounts, createAccountSale, isRC13Sale, recordedParts, type AccountMethod, type AccountPart, type SaleAccount } from "@/lib/accountSaleRc13"
 import { eligibleDeviceCost } from "@/lib/deviceCostEligibility"
 import { parseSaleExpense, saleExpenseError } from "@/lib/saleExpense"
 import { supabase, fetchAllRows } from "@/lib/supabase"
@@ -120,6 +122,11 @@ export default function SalesPage() {
 
   const [customerSearch, setCustomerSearch] = useState("")
   const [paymentMethod, setPaymentMethod] = useState("cash")
+  const [accountMode, setAccountMode] = useState(false)
+  const [saleAccounts, setSaleAccounts] = useState<SaleAccount[] | null>(null)
+  const [accountError, setAccountError] = useState("")
+  const [saleAccountIds, setSaleAccountIds] = useState<Partial<Record<AccountMethod,string>>>({})
+
   const [saleDiscount, setSaleDiscount] = useState("")
   const [saleDiscountType, setSaleDiscountType] = useState<"amt" | "pct">("amt")
   const [editSaleDiscount, setEditSaleDiscount] = useState("")
@@ -165,6 +172,14 @@ export default function SalesPage() {
   const [refundQty, setRefundQty] = useState<Record<number, string>>({})
   const [refundMode, setRefundMode] = useState<"cash" | "balance">("cash")
   const PAGE_SIZE = 20
+  useEffect(() => {
+    if (!showNewSale || !isManager) return
+    let active = true
+    setSaleAccounts(null); setAccountError("")
+    loadSaleAccounts().then(rows => { if (active) setSaleAccounts(rows) })
+      .catch(() => { if (active) setAccountError("Hesaplar okunamadı. Formu yeniden açın.") })
+    return () => { active = false }
+  }, [showNewSale, isManager])
 
   // Ürünler, müşteriler ve satışlar artık Supabase'den geliyor.
   useEffect(() => {
@@ -287,7 +302,10 @@ export default function SalesPage() {
   const isGiftSale = paymentMethod === "gift"
   const isSplit = paymentMethod === "split"
   const isInstallment = paymentMethod === "installment"
-  const splitSum = (Number(splitCash) || 0) + (Number(splitCard) || 0) + (Number(splitTransfer) || 0)
+  const splitValues = [splitCash,splitCard,splitTransfer].map(parseSaleExpense)
+  const splitInvalid = isSplit && splitValues.some(v => v === null)
+  const [cashPart, cardPart, transferPart] = splitValues.map(v => v ?? 0)
+  const splitSum = round2(cashPart + cardPart + transferPart)
   // Takas: müşteriden alınan cihazın değeri satış bedelinden düşülür (nakit değildir)
   const tradeVal = isGiftSale || !tradeName.trim() ? 0 : Math.max(0, Number(tradeValue) || 0)
   // cashPaid = kasaya fiilen giren para; paid = cashPaid + takas değeri
@@ -301,13 +319,25 @@ export default function SalesPage() {
   const remaining = isGiftSale ? 0 : round2(cartTotal - paid)
   // Maliyet, ek maliyet (komisyon + kargo vb.) ve gerçek kâr
   const cartCost = round2(cart.reduce((sum, i) => sum + (i.purchasePrice || 0) * (i.quantity || 0), 0))
-  const cardPortion = paymentMethod === "card" ? cashPaid : isSplit ? Number(splitCard) || 0 : 0
-  const commissionRateValid = Number.isFinite(cardCommissionPercent) && cardCommissionPercent >= 0 && cardCommissionPercent <= 100
-  const commissionAmount = commissionRateValid && cardPortion > 0 ? round2((cardPortion * cardCommissionPercent) / 100) : 0
+  const cardPortion = paymentMethod === "card" ? cashPaid : isSplit ? cardPart : 0
+  const accountEligible = isManager && ["cash","card","transfer","split"].includes(paymentMethod) && !tradeName.trim()
+  const paymentLegs: {method: AccountMethod; amount: number}[] = isSplit
+    ? [{method:"cash",amount:cashPart},{method:"card",amount:cardPart},{method:"transfer",amount:transferPart}].filter(p => p.amount > 0) as {method:AccountMethod;amount:number}[]
+    : accountEligible ? [{method:paymentMethod as AccountMethod,amount:round2(cashPaid)}] : []
+  const accountParts: AccountPart[] = paymentLegs.map(p => ({
+    ...p, accountId: saleAccountIds[p.method] || "",
+    rate: p.method === "card" ? (saleAccounts?.find(a => a.id === saleAccountIds.card)?.rate ?? 0) : 0,
+  }))
+  const accountInvalid = accountMode && (!accountEligible || !saleAccounts || splitInvalid || cartTotal <= 0 ||
+    round2(paid)!==round2(cartTotal) || accountParts.length===0 || accountParts.some(p => p.amount<=0 ||
+      !saleAccounts?.some(a => a.id===p.accountId && a.kind===accountKind[p.method])))
+  const effectiveCommissionRate = accountMode ? (accountParts.find(p=>p.method==="card")?.rate ?? 0) : cardCommissionPercent
+  const commissionRateValid = Number.isFinite(effectiveCommissionRate) && effectiveCommissionRate >= 0 && effectiveCommissionRate <= 100
+  const commissionAmount = commissionRateValid && cardPortion > 0 ? (accountMode ? accountCommissionRc13(cardPortion,effectiveCommissionRate) : round2((cardPortion * effectiveCommissionRate) / 100)) : 0
   const extraCostParsed = parseSaleExpense(extraCostInput)
   const extraCostError = saleExpenseError(extraCostInput)
   const commissionError = cardPortion > 0 && !commissionRateValid ? "Komisyon oranı 0 ile 100 arasında olmalıdır." : null
-  const expenseInvalid = !isGiftSale && (extraCostParsed === null || commissionError !== null)
+  const expenseInvalid = !isGiftSale && (extraCostParsed === null || commissionError !== null || (accountMode && (extraCostParsed ?? 0)+commissionAmount>999999999))
   const extraCostTotal = isGiftSale ? 0 : round2(commissionAmount + (extraCostParsed ?? 0))
   const realProfit = isGiftSale ? -cartCost : round2(cartTotal - cartCost - extraCostTotal)
   // Düşük marj kontrolü (maliyeti bilinmeyen sepette yapılmaz)
@@ -646,6 +676,7 @@ export default function SalesPage() {
       }
     } catch { setReservedStock(null); showToast("Stok doğrulanamadı.", "error"); return }
 
+    if (accountInvalid || splitInvalid) { showToast("Ödeme tutarlarını ve hesap seçimini kontrol edin.", "error"); return }
     if (expenseInvalid) { showToast(extraCostError || commissionError || "Geçersiz ek maliyet.", "error"); return }
     if (serverDiscountLimit === null) { showToast("Sunucu iskonto sınırı okunamadı. Sayfayı yenileyin.", "error"); return }
     const customer = customers.find(c => c.id === selectedCustomer)
@@ -719,28 +750,30 @@ export default function SalesPage() {
         customerCode: customer.customerCode,
         customerPhone: phone,
         items: [...cart],
-        totalAmount: cartTotal,
+        totalAmount: accountMode ? round2(cartTotal) : cartTotal,
         discount: saleDiscountAmount,
-        paid: paid,
-        remaining: remaining,
+        paid: accountMode ? round2(paid) : paid,
+        remaining: accountMode ? 0 : remaining,
         paymentMethod,
         date: localDateStr(),
         status: "completed",
         payments: isSplit
           ? ([
-              { method: "cash", amount: Number(splitCash) || 0 },
-              { method: "card", amount: Number(splitCard) || 0 },
-              { method: "transfer", amount: Number(splitTransfer) || 0 },
+              { method: "cash", amount: cashPart },
+              { method: "card", amount: cardPart },
+              { method: "transfer", amount: transferPart },
             ] as SalePayment[]).filter(p => p.amount > 0)
           : [],
         installments: installmentPlan,
         tradeIn: tradeVal > 0 ? { name: tradeName.trim(), imei: tradeImei.trim() || undefined, value: tradeVal } : null,
-        extraCost: extraCostTotal,
-        extraCostNote: [commissionAmount > 0 ? `Kart komisyonu ${formatCurrency(commissionAmount)}` : "", extraCostNoteInput.trim() ? `${extraCostNoteInput.trim()} ${formatCurrency(extraCostParsed ?? 0)}` : ""].filter(Boolean).join("; "),
+        extraCost: accountMode ? (extraCostParsed ?? 0) : extraCostTotal,
+        extraCostNote: [!accountMode && commissionAmount > 0 ? `Kart komisyonu ${formatCurrency(commissionAmount)}` : "", extraCostNoteInput.trim() ? `${extraCostNoteInput.trim()} ${formatCurrency(extraCostParsed ?? 0)}` : ""].filter(Boolean).join("; "),
       }
-      const key = JSON.stringify(input)
+      const key = JSON.stringify([input, accountMode ? accountParts : null])
       if (!saleRequestRef.current || saleRequestRef.current.key !== key) saleRequestRef.current = { id: crypto.randomUUID(), key }
-      sale = await createSale(input, saleRequestRef.current.id, isSplit ? splitBreakdown(Number(splitCash) || 0, Number(splitCard) || 0, Number(splitTransfer) || 0) : (tradeVal > 0 ? `takas ${formatCurrency(tradeVal)} düşüldü` : ""))
+      const financeNote = isSplit ? splitBreakdown(cashPart, cardPart, transferPart) : (tradeVal > 0 ? `takas ${formatCurrency(tradeVal)} düşüldü` : "")
+      sale = accountMode ? await createAccountSale(input, saleRequestRef.current.id, accountParts, financeNote)
+        : await createSale(input, saleRequestRef.current.id, financeNote)
     } catch (e) {
       console.error(e)
       showToast(`Satış doğrulanamadı. Aynı sepetle tekrar deneyin; yeni satış açmadan önce kayıtları kontrol edin. (${String((e as any)?.message || e).slice(0,160)})`, "error")
@@ -755,7 +788,7 @@ export default function SalesPage() {
     // Reset
     setCart([])
     setSelectedCustomer("")
-    setPaymentMethod("cash")
+    setPaymentMethod("cash"); setAccountMode(false); setSaleAccountIds({})
     setPaidAmount("")
     setSaleDiscount("")
     setSaleDiscountType("amt")
@@ -770,6 +803,7 @@ export default function SalesPage() {
   const handleDeleteSale = async (saleId: string) => {
     const sale = sales.find(s => s.id === saleId)
     if (!sale) return
+    if (isRC13Sale(sale)) { showToast("Hesaplı satış kalıcı silinemez.", "error"); return }
 
     if (!(await appConfirm(`🗑️ Bu satış kaydını silmek istediğinize emin misiniz?
 
@@ -821,6 +855,7 @@ Bu işlem geri alınamaz!`))) return
   const handleRefund = async () => {
     const sale = viewSale
     if (!sale) return
+    if (isRC13Sale(sale)) { showToast("Hesaplı satış iadesi henüz desteklenmiyor.", "error"); return }
     const calc = computeRefund({
       items: sale.items,
       discount: sale.discount,
@@ -947,6 +982,7 @@ Bu işlem geri alınamaz!`))) return
     try {
     const sale = sales.find(s => s.id === saleId)
     if (!sale || sale.status === "cancelled") return
+    if (isRC13Sale(sale)) { showToast("Hesaplı satış iptali henüz desteklenmiyor.", "error"); return }
 
     if (!(await appConfirm(`🚫 Bu satış iptal / iade edilsin mi?
 
@@ -971,6 +1007,7 @@ Bu işlem geri alınamaz!`))) return
   }
 
   const openEditSale = (sale: Sale) => {
+    if (isRC13Sale(sale)) { showToast("Hesaplı satış düzenlenemez.", "error"); return }
     if (sale.paymentMethod === "installment" || (sale.installments || []).length > 0) {
       showToast("Taksitli satışlar düzenlenemez. İptal edip yeniden oluşturabilirsiniz; ödemeler için Müşteriler > Borç > Tahsil Et kullanılır.", "error")
       return
@@ -1275,7 +1312,7 @@ Bu işlem geri alınamaz!`))) return
 })()}
 
       {/* New Sale Dialog */}
-      <Dialog open={showNewSale} onOpenChange={setShowNewSale}>
+      <Dialog open={showNewSale} onOpenChange={v=>{if(!savingSale)setShowNewSale(v)}}>
         <DialogContent className="max-w-4xl bg-slate-900 border-slate-700 text-white max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle className="text-xl">🛒 Yeni Satış Oluştur</DialogTitle></DialogHeader>
           <div className="space-y-4">
@@ -1521,7 +1558,7 @@ Bu işlem geri alınamaz!`))) return
                       {isManager ? " Kaydetmek için onay istenecek." : " Bu satışı yalnızca yönetici onaylayabilir."}
                     </p>
                   )}
-                  <Select value={paymentMethod} onValueChange={setPaymentMethod}>
+                  <Select value={paymentMethod} onValueChange={v=>{setPaymentMethod(v);setAccountMode(false);setSaleAccountIds({})}}>
                     <SelectTrigger className="bg-slate-800 border-slate-600 text-white">
                       <SelectValue placeholder="Ödeme şekli" />
                     </SelectTrigger>
@@ -1562,9 +1599,9 @@ Bu işlem geri alınamaz!`))) return
                     <div className="space-y-2">
                       <Label className="text-slate-300">🔀 Ödeme Dağılımı (TL)</Label>
                       <div className="grid grid-cols-3 gap-2">
-                        <Input type="number" inputMode="decimal" placeholder="Nakit" value={splitCash} onChange={(e) => setSplitCash(e.target.value)} className="bg-slate-800 border-slate-600 text-white" />
-                        <Input type="number" inputMode="decimal" placeholder="Kart" value={splitCard} onChange={(e) => setSplitCard(e.target.value)} className="bg-slate-800 border-slate-600 text-white" />
-                        <Input type="number" inputMode="decimal" placeholder="Havale" value={splitTransfer} onChange={(e) => setSplitTransfer(e.target.value)} className="bg-slate-800 border-slate-600 text-white" />
+                        <Input type="text" inputMode="decimal" placeholder="Nakit" value={splitCash} onChange={(e) => setSplitCash(e.target.value)} className="bg-slate-800 border-slate-600 text-white" />
+                        <Input type="text" inputMode="decimal" placeholder="Kart" value={splitCard} onChange={(e) => setSplitCard(e.target.value)} className="bg-slate-800 border-slate-600 text-white" />
+                        <Input type="text" inputMode="decimal" placeholder="Havale" value={splitTransfer} onChange={(e) => setSplitTransfer(e.target.value)} className="bg-slate-800 border-slate-600 text-white" />
                       </div>
                       <div className="flex justify-between text-sm">
                         <span className="text-slate-400">💵 Alınan: {formatCurrency(cashPaid)}</span>
@@ -1576,6 +1613,30 @@ Bu işlem geri alınamaz!`))) return
                       </div>
                     </div>
                   )}
+                  {splitInvalid && <p role="alert" className="text-xs text-red-400">Ödeme tutarları negatif olamaz; en fazla iki ondalık basamak girin.</p>}
+                  {accountEligible && (
+                    <div className="space-y-2 p-3 rounded-lg border border-slate-700 bg-slate-800/50 min-w-0">
+                      <label className="flex items-center gap-2 text-sm text-slate-300">
+                        <input type="checkbox" checked={accountMode} onChange={e=>setAccountMode(e.target.checked)} />
+                        Satış anında hesaplara dağıt
+                      </label>
+                      {accountMode && <>
+                        <p className="text-xs text-slate-400">Tam ödeme gerekir. Hesaplı satış düzenleme, iade ve iptal bu sürümde kapalıdır.</p>
+                        {!saleAccounts && <p className="text-xs text-amber-400">{accountError || "Hesaplar yükleniyor..."}</p>}
+                        {accountParts.map(p=>(
+                          <div key={p.method} className="space-y-1 min-w-0">
+                            <Label className="text-slate-300 text-xs">{methodLabel[p.method]} — {formatCurrency(p.amount)}</Label>
+                            <select aria-label={methodLabel[p.method]+" hesabı"} className="w-full min-w-0 rounded border border-slate-600 bg-slate-900 p-2 text-white" value={p.accountId} onChange={e=>setSaleAccountIds(prev=>({...prev,[p.method]:e.target.value}))}>
+                              <option value="">Hesap seçin</option>
+                              {(saleAccounts||[]).filter(a=>a.kind===accountKind[p.method]).map(a=><option key={a.id} value={a.id}>{a.name}{p.method==="card"?` (%${a.rate})`:""}</option>)}
+                            </select>
+                          </div>
+                        ))}
+                        {accountInvalid && <p role="alert" className="text-xs text-red-400">Her ödeme için uygun hesap seçin ve toplamı satış tutarına eşitleyin.</p>}
+                      </>}
+                    </div>
+                  )}
+                  {accountMode && !accountEligible && <p role="alert" className="text-xs text-red-400">Hesaplı satışta takas desteklenmez. Takası kaldırın veya ödeme yöntemini yeniden seçin.</p>}
                   {isInstallment && (
                     <div className="space-y-2">
                       <Label className="text-slate-300">📅 Taksit Planı</Label>
@@ -1617,9 +1678,10 @@ Bu işlem geri alınamaz!`))) return
                         <Input placeholder="Not (ops.)" value={extraCostNoteInput} onChange={(e) => setExtraCostNoteInput(e.target.value)} className="bg-slate-900 border-slate-600 text-white col-span-2" />
                       </div>
                       {extraCostError && <p role="alert" className="text-xs text-red-400">{extraCostError}</p>}
+                      {accountMode && (extraCostParsed ?? 0)+commissionAmount>999999999 && <p role="alert" className="text-xs text-red-400">Toplam ek maliyet sınırı aşıldı.</p>}
                       {commissionError && <p role="alert" className="text-xs text-red-400">{commissionError}</p>}
-                      {cardPortion > 0 && commissionRateValid && <p className="text-xs text-slate-400">Kart tutarı: {formatCurrency(cardPortion)} · Komisyon (%{cardCommissionPercent}): {formatCurrency(commissionAmount)} · Komisyon sonrası kart tutarı: {formatCurrency(round2(cardPortion - commissionAmount))}</p>}
-                      {cardPortion > 0 && <p className="text-xs text-slate-500">Komisyon satış katkısından düşülür. Ayrı POS kasa gideri otomatik oluşturulmaz.</p>}
+                      {cardPortion > 0 && commissionRateValid && <p className="text-xs text-slate-400">Kart tutarı: {formatCurrency(cardPortion)} · Komisyon (%{effectiveCommissionRate}): {formatCurrency(commissionAmount)} · Komisyon sonrası kart tutarı: {formatCurrency(round2(cardPortion - commissionAmount))}</p>}
+                      {cardPortion > 0 && <p className="text-xs text-slate-500">{accountMode ? "Seçilen POS oranı sunucuda doğrulanır. Komisyon tek gider olarak kasaya ve tek maliyet olarak satışa yazılır." : "Komisyon satış katkısından düşülür. Ayrı POS kasa gideri otomatik oluşturulmaz."}</p>}
                       {cartCost > 0 && <p className="text-xs text-slate-400">Kayıtlı maliyetlere göre tahmini katkı: <span className={realProfit >= 0 ? "text-emerald-400" : "text-red-400"}>{formatCurrency(realProfit)}</span> (maliyet {formatCurrency(cartCost)}{extraCostTotal > 0 ? ` + ek maliyet ${formatCurrency(extraCostTotal)}` : ""})</p>}
                     </div>
                   )}
@@ -1629,7 +1691,7 @@ Bu işlem geri alınamaz!`))) return
                   {stockInvalid && <p role="alert" className="text-xs text-red-400">Satılabilir stok yetersiz veya henüz doğrulanamadı.</p>}
                   <Button
                     onClick={handleCompleteSale}
-                    disabled={stockInvalid || expenseInvalid || serverDiscountLimit === null || savingSale || !selectedCustomer || cart.length === 0 || cartTotalDiscount > maxCartDiscount + 0.005}
+                    disabled={stockInvalid || expenseInvalid || accountInvalid || splitInvalid || serverDiscountLimit === null || savingSale || !selectedCustomer || cart.length === 0 || cartTotalDiscount > maxCartDiscount + 0.005}
                     className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50"
                   >
                     {savingSale ? "⏳ Kaydediliyor..." : <>✅ {paymentMethod === "unpaid" ? "Satışı Kaydet (Ödenmedi)" : "Satışı Tamamla"}</>}
@@ -1726,7 +1788,7 @@ Bu işlem geri alınamaz!`))) return
                 </div>
               )}
 
-              {viewSale.status !== "cancelled" && viewSale.paymentMethod !== "gift" && viewSale.paymentMethod !== "installment" && !viewSale.tradeIn && (
+              {!isRC13Sale(viewSale) && viewSale.status !== "cancelled" && viewSale.paymentMethod !== "gift" && viewSale.paymentMethod !== "installment" && !viewSale.tradeIn && (
                 <div className="space-y-2 p-3 rounded-lg border border-slate-700 bg-slate-800/50">
                   <div className="text-slate-300 font-medium">↩️ Kısmi Ürün İadesi</div>
                   {viewSale.items.map((it, idx) => (
@@ -1750,14 +1812,18 @@ Bu işlem geri alınamaz!`))) return
                   <Button size="sm" variant="outline" className="border-amber-600 text-amber-400" onClick={handleRefund}>İadeyi Uygula</Button>
                 </div>
               )}
+              {isRC13Sale(viewSale) && <div className="space-y-1 rounded border border-slate-700 p-2 text-xs text-slate-300">
+                {recordedParts(viewSale).map(p=><p key={p.method} className="break-words">{methodLabel[p.method]} · {p.accountName} · {formatCurrency(p.amount)}{p.method==="card"?` · Komisyon: ${formatCurrency(p.fee)}`:""}</p>)}
+                <p className="text-amber-400">Hesaplı satış: düzenleme, silme ve iade/iptal henüz desteklenmiyor.</p>
+              </div>}
               <div className="flex gap-2 flex-wrap pt-1">
                 <Button size="sm" variant="outline" className="border-green-600 text-green-400" onClick={() => sendWhatsApp(viewSale)}><MessageCircle className="w-3 h-3 mr-1" />WhatsApp</Button>
                 <Button size="sm" variant="outline" className="border-slate-600 text-slate-300" onClick={() => printSaleReceipt(viewSale)}><Printer className="w-3 h-3 mr-1" />Fiş</Button>
                 {viewSale.status !== "cancelled" && viewSale.paymentMethod !== "gift" && viewSale.items.some(i => !!i.imei) && !(viewSale.refunds || []).length && <Button size="sm" variant="outline" onClick={() => printSaleReceipt(viewSale, true)}>Satış Sözleşmesi</Button>}
-                {viewSale.status !== "cancelled" && (
+                {!isRC13Sale(viewSale) && viewSale.status !== "cancelled" && (
                   <Button size="sm" variant="outline" className="border-blue-600 text-blue-400" onClick={() => { const sl = viewSale; setViewSale(null); openEditSale(sl) }}><Pencil className="w-3 h-3 mr-1" />Düzenle</Button>
                 )}
-                {isManager && (
+                {isManager && !isRC13Sale(viewSale) && (
                   <Button size="sm" variant="outline" className="border-red-600 text-red-400 hover:bg-red-500/10" onClick={() => { const id = viewSale.id; setViewSale(null); handleDeleteSale(id) }}><Trash2 className="w-3 h-3 mr-1" />Kalıcı Sil</Button>
                 )}
               </div>
@@ -1981,7 +2047,7 @@ Bu işlem geri alınamaz!`))) return
                       variant="outline" 
                       className="border-blue-600 text-blue-400 hover:text-blue-300 hover:bg-blue-500/10" 
                       onClick={() => openEditSale(sale)}
-                      disabled={sale.status === "cancelled"}
+                      disabled={sale.status === "cancelled" || isRC13Sale(sale)}
                     >
                       <Pencil className="w-3 h-3 mr-1" />Düzenle
                     </Button>
@@ -2011,7 +2077,7 @@ Bu işlem geri alınamaz!`))) return
                       <Shield className="w-3 h-3 mr-1" />Garanti
                     </Button>
                     )}
-                    {sale.status !== "cancelled" && (
+                    {sale.status !== "cancelled" && !isRC13Sale(sale) && (
                     <Button 
                       size="sm" 
                       variant="outline" 

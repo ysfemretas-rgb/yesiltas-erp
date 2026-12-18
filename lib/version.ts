@@ -1,4 +1,3 @@
-// Canlıda hangi sürümün çalıştığını görmek için (menünün altında ve hata ekranında gösterilir)
-export const APP_VERSION = "v100-rc12"
-// Bu sürümün yayın tarihi (Ayarlar > Sistem'de gösterilir). HER SÜRÜMDE APP_VERSION ile BİRLİKTE güncelleyin.
-export const APP_VERSION_DATE = "16.12.2026"
+// Canlı sürüm bilgisi
+export const APP_VERSION = "v100-rc13"
+export const APP_VERSION_DATE = "18.12.2026"

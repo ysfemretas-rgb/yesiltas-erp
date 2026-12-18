@@ -1,0 +1,46 @@
+YEŞİLTAŞ ERP v100-RC13 — Sınırlı güncelleme paketi (18.12.2026)
+TABAN: Canlı v100-rc12 + başarılı RC12.1 SQL hotfix. RC10.1 ve RC11 de kurulmuş olmalı.
+Bu bir tam proje değil; mevcut GitHub main üzerine dosya bazlı yama.
+
+1. Güncel yedeği al. Gerçek ve sentetik kayıtları silme.
+2. Supabase > SQL Editor: supabase-v100-rc13.sql dosyasının TAMAMINI tek sorgu olarak çalıştır.
+   BEGIN/COMMIT içindedir. Hata varsa deploy etme, hata mesajını paylaş.
+   RC10.1 ve RC12.1'in eski hata ifadelerini yalnız mevcut fonksiyonlarda aynen bulunursa
+   düzeltir; daha önce düzeltilmiş fonksiyonları yeniden yazmaz. RC10/RC12'nin eski SQL'ini çalıştırma.
+3. GitHub'daki mevcut proje köküne app/, components/, lib/, public/ içindekileri aynı yollarla
+   birleştir. Diğer dosyaları silme; lib/sales.ts değişmeyecek.
+4. npm run build (kendi mevcut proje dizininde) çalıştır, başarılıysa commit/push yap.
+   Vercel'de başarılı deploy ve menüde v100-rc13 göründüğünü doğrula.
+5. RC13-TEST-PROMPT.txt talimatlarını Computer Use'a ver. RC13-KONTROL.sql isteğe bağlı salt okunur
+   kurulum ve sonuç denetimidir; hiçbir veri değiştirmez.
+
+DEĞİŞENLER
+- app/dashboard/sales/page.tsx (RC5 gerçek kaynak dosyası üzerine): yöneticiye isteğe bağlı
+  "Satış anında hesaplara dağıt"; nakit, kart, havale ve tam ödemeli çoklu ödeme için hesap seçimi.
+- components/finance/NamedAccounts.tsx (RC11 gerçek kaynak dosyası üzerine): RC13'e ait gelir/giderleri
+  manuel eşleştirme ve manuel komisyon listesinden çıkarır; bakiyeye dahil etmeye devam eder.
+- lib/accountSaleRc13.ts, lib/accountSaleMathRc13.ts: yeni yardımcılar; lib/sales.ts korunur.
+- lib/version.ts, public/version.json: sürüm bilgisi.
+- supabase-v100-rc13.sql: yeni RPC, istek günlüğü, hareket bağlantıları, koruma tetikleyicileri.
+- tests/accountSaleRc13.test.mjs: Node 22.18+ / 24 ile çalıştırılabilen hesap testi.
+
+KAPSAM
+- Yönetici, takassız/taksitsiz tam ödenen satış, tek nakit/POS/banka hesabı veya yöntem başına bir hesap.
+- Örnek 350 TL, nakit 100, kart 150, havale 100, POS %2: üç gelir 100/150/100, bir gider 3;
+  kasa +347, POS +147, diğer hesaplar +100/+100, satış toplamı 350, katkıda 3 TL tek kesinti.
+- %0 POS için komisyon yok. Seçilen hesap ve oran sunucuda doğrulanır; oran değiştiyse işlem reddedilir.
+- Sepet, stok, satış, gelir bölümü, hesap eşleştirmeleri, komisyon ve istek günlüğü aynı SQL işlemi.
+  Tekrar aynı UUID ve içerik sunucuda aynı satışı döndürür; farklı içerik reddedilir.
+- Eski hesap seçilmemiş satış akışı korunur; kısmi/veresiye/takas/taksit için RC13 hesap modu yok.
+- RC13 hesaplı satışın düzenleme, iade, iptal, kalıcı silme, tekrar eşleştirme ve ek manuel komisyonu
+  bilinçli olarak kapalıdır. Bu işlevler hesap bazlı ters kayıt geliştirilene kadar desteklenmez.
+  Bu kısıt mevcut satışlara uygulanmaz. RC13'ü bu sınırlarla kabul etmiyorsanız yeni hesap modunu kullanmayın.
+- Aynı ödeme yöntemini birden çok hesaba bölme, ödemeli servis iptali, atomik geri yükleme ve test temizliği
+  bu pakette geliştirilmedi. Test kayıtları korunur.
+
+DOĞRULAMA
+- Değişen 5 TS/TSX kaynak dosyası Babel ile sözdizimi kontrolünden geçti.
+- 9 komisyon/yuvarlama ve tutar denetimi Node ile başarılı.
+- ZIP bütünlük kontrolü yapılır. Tam Next.js proje derlemesi, gerçek PostgreSQL çalıştırması, RLS,
+  eşzamanlılık, canlı UI ve finans mutabakatı bu ortamda doğrulanmadı. Vercel/SQL ve aktif test sonrası karar ver.
+- Canlıya bağlanılmadı; hiçbir canlı veri oluşturulmadı, değiştirilmedi veya silinmedi.
