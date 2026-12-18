@@ -1,5 +1,6 @@
 "use client"
 
+import { saleRecordCounts, splitRecordedExtraCost } from "@/lib/saleHistoryRc141"
 import { refundPlanRc14 } from "@/lib/refundPlanRc14"
 import { accountCommissionRc13 } from "@/lib/accountSaleMathRc13"
 import { accountKind, methodLabel, loadSaleAccounts, createAccountSale, isRC13Sale, recordedParts, type AccountMethod, type AccountPart, type SaleAccount } from "@/lib/accountSaleRc13"
@@ -1302,10 +1303,10 @@ Bu işlem geri alınamaz!`))) return
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Card onClick={() => setStatKey("all")} className="cursor-pointer hover:border-slate-500 transition-colors bg-slate-900 border-slate-700">
           <CardHeader className="pb-2"><CardTitle className="text-xs text-slate-400">Toplam Satış</CardTitle></CardHeader>
-          <CardContent><div className="text-2xl font-bold text-white">{sales.filter(s => s.status !== "cancelled").length}</div></CardContent>
+          <CardContent><div className="text-2xl font-bold text-white">{sales.length}</div><p className="mt-1 text-xs text-slate-400">{saleRecordCounts(sales).active} iptal dışı · {saleRecordCounts(sales).cancelled} iptal</p></CardContent>
         </Card>
         <Card onClick={() => setStatKey("today")} className="cursor-pointer hover:border-slate-500 transition-colors bg-slate-900 border-slate-700">
-          <CardHeader className="pb-2"><CardTitle className="text-xs text-slate-400">Bugün</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-xs text-slate-400">Bugün (iptal hariç)</CardTitle></CardHeader>
           <CardContent><div className="text-2xl font-bold text-emerald-400">{sales.filter(s => s.status !== "cancelled" && s.date === localDateStr()).length}</div></CardContent>
         </Card>
         <Card onClick={() => setStatKey("revenue")} className="cursor-pointer hover:border-slate-500 transition-colors bg-slate-900 border-slate-700">
@@ -1326,13 +1327,13 @@ Bu işlem geri alınamaz!`))) return
     id: s.id,
     title: s.customerName,
     tag: s.saleCode,
-    subtitle: `${s.date} • ${s.items.map(i => i.name).join(", ")}`,
+    subtitle: `${s.date} • ${s.status === "cancelled" ? "İptal edildi • " : ""}${s.items.map(i => i.name).join(", ")}`,
     right,
     rightClass,
     onClick: () => { setStatKey(null); setViewSale(s) },
   })
-  defs.all = { title: "Tüm Satışlar", rows: active.map(s => rowOf(s, money(s.totalAmount), "text-white")) }
-  defs.today = { title: "Bugünkü Satışlar", rows: active.filter(s => s.date === localDateStr()).map(s => rowOf(s, money(s.totalAmount), "text-emerald-400")) }
+  defs.all = { title: "Tüm Satışlar", summary: `${sales.length} kayıt · ${active.length} iptal dışı · ${sales.length - active.length} iptal`, rows: sales.map(s => rowOf(s, money(s.totalAmount), s.status === "cancelled" ? "text-slate-400" : "text-white")) }
+  defs.today = { title: "Bugünkü Satışlar (iptal hariç)", rows: active.filter(s => s.date === localDateStr()).map(s => rowOf(s, money(s.totalAmount), "text-emerald-400")) }
   const paidRows = active.filter(s => (s.paid || 0) > 0)
   defs.revenue = { title: "Tahsil Edilen Satışlar", summary: `Toplam tahsilat: ${money(paidRows.reduce((sum, s) => sum + s.paid, 0))}`, rows: paidRows.map(s => rowOf(s, money(s.paid), "text-green-400")) }
   const remRows = active.filter(s => (s.remaining || 0) > 0)
@@ -1775,6 +1776,28 @@ Bu işlem geri alınamaz!`))) return
                     <div className="flex justify-between text-slate-400"><span>Mal maliyeti</span><span>{formatCurrency(cost)}</span></div>
                     {extra > 0 && <div className="flex justify-between text-slate-400"><span>Ek maliyet{viewSale.extraCostNote ? ` (${viewSale.extraCostNote})` : ""}</span><span>{formatCurrency(extra)}</span></div>}
                     <div className="flex justify-between font-medium"><span className="text-slate-300">Kayıtlı maliyetlere göre kâr</span><span className={profit >= 0 ? "text-emerald-400" : "text-red-400"}>{formatCurrency(profit)}</span></div>
+                  </div>
+                )
+              })()}
+
+              {viewSale.status === "cancelled" && (() => {
+                const knownCost = viewSale.items.every(i => i.purchasePrice != null && Number.isFinite(i.purchasePrice) && i.purchasePrice >= 0)
+                const cost = round2(viewSale.items.reduce((sum, i) => sum + (i.purchasePrice || 0) * i.quantity, 0))
+                const extra = viewSale.extraCost ?? 0
+                const parts = recordedParts(viewSale)
+                const split = splitRecordedExtraCost(extra, parts)
+                return (
+                  <div className="text-xs p-2 rounded bg-slate-800 border border-slate-700 space-y-1">
+                    <p className="text-slate-300 font-medium">İptal öncesi kayıtlı maliyetler</p>
+                    <div className="flex justify-between gap-2 text-slate-400"><span>Mal maliyeti</span><span>{knownCost ? formatCurrency(cost) : "Bilinmiyor"}</span></div>
+                    {split && <>
+                      <div className="flex justify-between gap-2 text-slate-400"><span>Komisyon dışı ek maliyet</span><span>{formatCurrency(split.manual)}</span></div>
+                      <div className="flex justify-between gap-2 text-slate-400"><span>Asıl POS komisyonu</span><span>{formatCurrency(split.fee)}</span></div>
+                    </>}
+                    <div className="flex justify-between gap-2 text-slate-400"><span>Toplam kayıtlı ek maliyet</span><span>{formatCurrency(extra)}</span></div>
+                    {parts.length > 0 && !split && <p className="text-amber-400">Kayıtlı maliyet ayrımı doğrulanamadı.</p>}
+                    {viewSale.extraCostNote && <p className="text-slate-400 break-words">Maliyet notu: {viewSale.extraCostNote}</p>}
+                    <p className="text-slate-500">Geçmiş satış bilgisi; aktif satış kârı veya yeni kasa hareketi değildir. Komisyon iadesi kasa geçmişinde ayrıca izlenir.</p>
                   </div>
                 )
               })()}

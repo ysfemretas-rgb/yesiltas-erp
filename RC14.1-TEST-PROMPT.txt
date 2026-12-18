@@ -1,0 +1,56 @@
+# Yeşiltaş ERP v100-RC14.1 — salt okunur son düzeltme testi
+
+Canlı açık ERP'yi Computer Use ile bizzat denetle. Sistem v100-rc14.1 olmalı.
+Bu yama yalnız görüntüleme içindir. RC14'te üç satış iadesi ve ilk ödemeli servis
+iptali zaten gerçek sentetik kayıtlarla doğrulandı; tekrar yapma.
+Yeni kayıt oluşturma, kayıt silme/düzenleme, iade, tahsilat, ödeme, SQL,
+geri yükleme, bildirim veya v95 isteği gönderme. Mevcut test kayıtlarını koru.
+
+1. Başlangıç değerlerini kaydet. RC14 kapanışına göre, başka işletme işlemi
+olmadıysa:
+- Net kasa -9.041,87 TL; 73 hareket.
+- Müşteri borcu 4.106,50 TL; tedarikçi borcu 7.060,00 TL.
+- Satış listesi 30 kayıt; iptal dışı 26, iptal 4.
+- Satışlar ekranı toplam gelir 6.670,00 TL, bekleyen tahsilat 1.074,10 TL.
+- Stok alış maliyeti 26.389,23 TL; masraf dahil 26.464,23 TL.
+- Test nakit 140 TL, banka 170 TL, %2 POS 340 TL, %0 POS 130 TL.
+- YTE-0039 stok 2, YTE-0027 stok 4, YTE-0031 stok 7.
+Kur veya canlı işletme işlemi nedeniyle fark varsa nedeni ayır ve başlangıç
+olarak gerçek gözlenen değerleri al. Farkı düzeltmek için yazma yapma.
+
+2. Satışlar: Toplam Satış kartı ve Satış Listesi sayacı aynı olmalı (30).
+Kart altında 26 iptal dışı / 4 iptal görülmeli. Karta tıkla: tüm 30 satışın
+bulunduğunu, iptallerin durumuyla gösterildiğini, YTS-0025/0026/0027 kayıtlarının
+detayının açıldığını doğrula. Bugün (iptal hariç) sayısı yalnız iptal dışı
+bugünkü satışları içermeli. Gelir/borç kartları iptalleri içermemeli.
+
+3. İptal satış geçmişi:
+- YTS-0025: mal maliyeti 280 TL, komisyon dışı ek maliyet 0 TL,
+  asıl komisyon 7 TL, toplam kayıtlı ek maliyet 7 TL. %2 oranı korunmalı.
+- YTS-0026: mal maliyeti 280 TL, komisyon dışı ek maliyet 12,50 TL,
+  asıl komisyon 3 TL, toplam kayıtlı ek maliyet 15,50 TL; %2 oranı.
+  100 nakit / 150 kart / 100 havale geçmişi korunmalı.
+- YTS-0027: %0 komisyon, toplam ek maliyet 0 TL.
+- Üçü iptal durumunda kalmalı, tekrar iade düğmesi görünmemeli.
+- İptal öncesi maliyetler aktif kâr veya yeni kasa hareketi olarak sunulmamalı.
+- RC14 ters hareketlerini salt okunur kontrol et; YTS-0025 350 TL gider
+  ve 7 TL ters gelir; YTS-0026 üç gider toplam 350 TL ve asıl 3 TL komisyon;
+  YTS-0027 130 TL gider, komisyon ters kaydı yok.
+
+4. Önceki regresyonları mevcut kayıtlarla doğrula:
+YTS-0019 maliyet/katkı 300/200; YTS-0020 ve 0024 305,78/44,22;
+YTT-0010 ve 0011 iptal; YTT-0009 86 ödenen, 56,50 kalan;
+RC8.1'in a7365511-46c1-4d57-beea-b287c124a056 gelir ve
+fce34e49-2404-4f97-84f8-0fd5baddb9f9 ters gider kayıtları;
+ALS-20261218-1494 masraf aktarımı tamamlandı; YTE-0037/0038 maliyetleri
+133,33/266,67. POS etiketleri YTS-0025–0029'da korunmalı.
+RC11 komisyonlu YTS-0022 (ve YTS-0017) manuel komisyon seçimine girmemeli.
+Yeni satış taslağı açılırsa kaydetme; %20 iskonto ve stok üstü adet engelini gözle.
+
+5. 320, 390, 1366 gerçek CSS px ölç. Kartın alt metni, tüm satışlar ayrıntısı,
+iptal maliyeti alanı ve uzun notlar ekran içine sığmalı.
+6. Başlangıç/bitiş kasa, borç, hesap, stok ve kayıt sayıları eşleşmeli.
+Hata varsa ekran görüntüsü, kod, gerçek değer ve tekrar adımı ver.
+Her kontrolü Başarılı / Başarısız / Test Edilemedi olarak raporla.
+Sunucu rol, eşzamanlılık, geri yükleme ve bağlı test temizliği bu salt okunur
+yama testiyle doğrulanmış sayılmaz. Final onayı vermeden açık kapsamı belirt.

@@ -1,0 +1,31 @@
+YEŞİLTAŞ ERP v100-RC14.1 | 18.12.2026
+RC14 üzerine değişen dosyalar paketi (tam proje değildir).
+
+1. GitHub main dalında canlı RC14 kaynaklarının bulunduğunu doğrula.
+2. ZIP içindeki app/dashboard/sales/page.tsx, lib/saleHistoryRc141.ts,
+   lib/version.ts ve public/version.json dosyalarını aynı yollarla projeye kopyala.
+   tests/saleHistoryRc141.test.mjs isteğe bağlı yerel test dosyasıdır.
+   Başka dosyaları silme veya eski sürümle değiştirme.
+3. SQL ÇALIŞTIRMA: Bu yama sadece görüntülemeyi değiştirir. Yeni SQL yok.
+   RC8.1, RC10.1, RC12.1, RC13 ve RC14 veritabanı düzeltmeleri aynen kalmalıdır.
+4. Node 22.18+ veya 24 ile node tests/saleHistoryRc141.test.mjs çalıştır.
+5. npm run build ile tam derleme doğrula. Başarılıysa GitHub'a gönder ve
+   Vercel yayınının tamamlanmasını bekle. Ayarlar/Sistem v100-rc14.1 olmalı.
+6. RC14.1-TEST-PROMPT.txt içeriğini Computer Use oturumuna gönder.
+   Yeni satış, iade, servis veya test kaydı oluşturmak gerekmiyor.
+
+Değişiklikler:
+- Toplam Satış = tüm satış kayıtları (iptal dahil); alt satır iptal dışı/iptal.
+- Kart ayrıntısı tüm kayıtları listeler; iptal durumunu açıkça gösterir.
+- Bugün kartı mevcut iptal hariç hesabını korur ve başlık bunu açıklar.
+- Gelir ve bekleyen tahsilat hesapları değişmez.
+- İptal edilmiş satış detayında kayıtlı mal maliyeti ve ek maliyet gösterilir.
+  RC13 hesaplı satışta ek maliyet ayrımı asıl ödeme anında saklanan
+  komisyonlara dayanır; güncel POS oranı kullanılmaz.
+  Geçmiş maliyet aktif kâr değildir; iade edilen komisyon kasa geçmişindedir.
+- Veritabanı, iade RPC'leri, stok, borç, kasa ve hesap güncelleme akışları değişmez.
+
+Doğrulama: 9 yerel yardımcı fonksiyon testi ve TS/TSX sözdizimi ayrıştırması geçti.
+Tam Next.js derlemesi, canlı yayın ve tarayıcı testi bu hazırlıkta yapılmadı.
+Geri dönüş: yalnız değişen dört uygulama dosyasını önceki RC14 sürümüne döndür;
+SQL geri alma veya veri silme yok.
