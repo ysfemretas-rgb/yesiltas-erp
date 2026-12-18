@@ -1,0 +1,43 @@
+YEŞİLTAŞ ERP v101-rc1 — 19.12.2026
+v100-final.1 üstüne güvenlik ön sürümü, tam proje değil.
+
+ÖNCE: yeni tam DB yedeğini doğrula; güncel Git commit'ini koru.
+Canlıda v100-final.1 dışında bir şema/sürüm varsa dur. İşletme verileri
+değiştikçe eski referans yerine kurulum anındaki sayaçları esas al.
+
+1) 01-GUVENLIK-TARAMA.sql: Supabase SQL Editor'de tamamını çalıştır,
+   v101_security_audit sonucunu paylaş. Mevcut yetki politikalarını
+   değerlendirmeden diğer rol politikalarına geniş çaplı müdahale yok.
+2) 02-GUVENLIK-PROVA.sql: tek seferde tamamını çalıştır.
+   Beklenen: V101_DRY_RUN_ROLLED_BACK. Prova DDL'si rollback olur.
+   Başarısızsa DUR; 03'ü çalıştırma. SQL Editor'de işlem hatası halinde
+   ROLLBACK ile oturumu kapat. Prova canlı kayıt yazmaz.
+3) Prova başarılı ve tarama incelendikten sonra 03-GUVENLIK-KURULUM.sql
+   tek seferde çalıştır. V101_INSTALLED beklenir. DDL atomik: hata
+   halinde commit edilmez. İşletme kayıtlarına insert/update/delete yok.
+4) Yalnız lib/version.ts ve public/version.json dosyalarını aynı yollarla
+   değiştir. GitHub main v100-final.1 üstünde olmalı. npm run build,
+   sonra Vercel deployment. SQL başarılı olmadan sürüm etiketi yayınlama.
+5) V101-TEST-PROMPT.txt ile kontrol et; yedekleme dokümanına göre
+   bağımsız yedek + restore provası kur.
+
+KAPSAM:
+- 41 ana ERP tablosunda aktif oturum ve yönetici DELETE sınırı;
+  mevcut permissive RLS kuralları korunur.
+- profiles üzerinde tarayıcı rollerine doğrudan yazma kapalı.
+  Eski kaynakta profil yalnız okunuyor; kullanıcı/rol/yetki yönetimi
+  SQL Editor / güvenilir yönetim sunucusundan yapılmalı.
+- 9 özel işlem günlüğü doğrudan yazılamaz; RPC owner kullanabilir.
+  activity_log doğrudan düzenleme ve silmeye kapalı (ekleme korunur).
+- 2 trigger fonksiyonunun herkese açık doğrudan EXECUTE hakkı kaldırılır.
+  Trigger mantığı değişmez. v94 kilidi korunur.
+- İş verisi, RC8.1/10.1/12.1/13/14 iş fonksiyonu gövdeleri, UI ve
+  final.1 yardım metni değişmez. Eski temizlik RPC'si bu aşamada
+  değiştirilmedi; gerçek çağıran arayüz ile tarama sonrasında değerlendirilir.
+- Anon erişiminin tümü, modül rol matrisi, diğer RPC'ler, Storage,
+  eski temizleme RPC'si ve sunucuda eşzamanlı yazma henüz tam doğrulanmadı.
+  Yetki düzeltmeleri için 01 çıktısına göre devam edilecek.
+- Hata durumunda işlem durdurulur; eski grant'leri rastgele açma.
+  02 rollback hiçbir kalıcı DDL bırakmaz. 03 sonrası sorun çıkarsa
+  01 çıktısı ile hedefli geri alma hazırlanır; veritabanı restore edilmez.
+- SQL gerçek PostgreSQL üzerinde henüz yürütülmedi.

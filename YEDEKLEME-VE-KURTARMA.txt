@@ -1,0 +1,54 @@
+YEŞİLTAŞ ERP — v101 RC1 | YEDEKLEME VE KURTARMA
+
+Canlıda mevcut JSON dışa aktarma özelliği korunur. JSON, tam veritabanı
+yedeklemesi değildir; uygulama içi geri yükleme kapalı kalır.
+
+1. Supabase Dashboard / Database / Backups bölümünde mevcut planı ve son
+   başarılı yedeği kontrol et. Pro/Team/Enterprise günlük yedek sunar;
+   uygun planlarda PITR ek seçenek olabilir. Ücretsiz plan için düzenli
+   mantıksal dump ve ayrı depolama önerilir. Plan/abonelik değiştirmedim.
+2. Sağlayıcı yedeklerinden bağımsız bir kopya için tools/backup_db.py
+   hazırlanmıştır. Python 3.9+ ve kaynak PostgreSQL ana sürümüne uygun
+   pg_dump/pg_restore kur. Supabase Connect ekranındaki erişilebilir
+   direct veya session bağlantısını kullan (transaction pooler kullanma).
+   PGHOST, PGPORT, PGDATABASE, PGUSER, PGSSLMODE=verify-full ve gerekirse
+   PGSSLROOTCERT, PGPASSFILE ortam değerlerini kendi güvenli cihazında
+   ayarla. PGPASSFILE dosyasını yalnız yedek görevini çalıştıran kullanıcı
+   okuyabilmeli. Anahtar/parolaları GitHub, ZIP veya sohbete koyma.
+   Bu bağlantı ayarları olmadan script çalışmaz; erişim reddedilirse
+   sağlayıcı yedeği veya resmi CLI yolunu kullan. Herhangi bir yedek
+   başarısızsa başarı bildirimi bekleme.
+3. Şifreli yerel diskte:
+   python tools/backup_db.py --output "/güvenli/yedek/klasörü"
+   Windows'ta Python ve PostgreSQL araçları PATH üzerinde olmalı;
+   --output değerini BitLocker korumalı gerçek bir klasörle değiştir.
+   Script tek pg_dump tutarlı mantıksal arşivi oluşturur, pg_restore ile
+   bağlantısız okur, SHA-256 manifesti yazar; başarıdan sonra klasörü
+   yayınlar. Üzerine yazma, canlıya geri yükleme veya otomatik silme yapmaz.
+   Çıktı şifreli değildir; şifreli hedef ve ayrı güvenli konumda kopya şart.
+4. İlk başarılı manuel çalışmadan sonra Windows Görev Zamanlayıcı veya
+   güvenilir sunucuda günlük görevi oluştur (ör. 03:00). Görevin kullanıcı
+   hesabında bağlantı değişkenleri ve CA erişimi hazır olmalı. Başarı/
+   başarısızlık durumunu izle; minimum 7 günlük ve haftalık ayrı kopyalar
+   muhafaza et. Eski arşivleri elle, doğrulanan yeni kopyadan sonra yönet.
+   Zamanlayıcı/şifreleme/uzak kopya bu paketle otomatik kurulmadı.
+5. Supabase Storage dosyalarını (ürün görselleri, servis fotoğrafları vb.)
+   yetkili yöntemle ayrıca dışa aktar; manifest ve erişim politikalarını
+   kaydet. DB backup Storage nesne içeriğini kapsamaz. Auth sağlayıcı
+   ayarları, Vercel gizli değişkenleri, proje yapılandırması ve roller
+   ayrıca güvenli şekilde kayıt altına alınmalıdır (parolalar Git'e girmez).
+6. Geri yükleme provası: canlı olmayan boş bir hedefe sağlayıcının
+   desteklediği sürüm/şema yöntemiyle geri yükle. Doğru hedefi kontrol et;
+   canlıdaki Restore düğmesine basma, --clean/restore komutu canlıya
+   yöneltme. Kaynak uygulama ile aynı sürümde stok, kasa, borç, satış,
+   servis, kullanıcı erişimi, RPC ve dosya bağlantılarını karşılaştır.
+   Bozuk/yetersiz dump için hata görülmeli; kısmi hedef yayınlanmamalı.
+   Yedek arşivinin okunması geri yükleme başarısı değildir.
+7. Kaynak ve kurtarma:
+   https://supabase.com/docs/guides/platform/backups
+   https://supabase.com/docs/guides/platform/migrating-within-supabase
+   https://www.postgresql.org/docs/current/app-pgdump.html
+
+Hedef: güvenilir günlük yedek + bağımsız doğrulanmış kurtarma. Bu pakette
+gerçek canlı DB yedeği indirilmedi, şifreli hedef oluşturulmadı ve restore
+çalıştırılmadı. Hesap ve plan erişimin olmadan bunlar yapılamaz.

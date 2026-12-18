@@ -1,0 +1,39 @@
+YEŞİLTAŞ ERP v101 RC1 — GÜVENLİK VE VERİ KORUMA AKTİF DENETİMİ
+Beklenen başlangıç: SQL kurulum sonucu V101_INSTALLED, Vercel v101-rc1.
+Canlı işletme kayıtlarına dokunma; yeni sentetik kayıt oluşturma/silme.
+v95 denetimi, test temizliği, iade, tahsilat ve geri yükleme çalıştırma.
+SQL ve uygulama mantığını değiştirme. Kimlik bilgisi/token/parola isteme
+veya raporlama. Gerçek rol hesapları yoksa rol testini "Test Edilemedi"
+yaz; yönetici profilini düşürme, sahte token kullanma.
+
+1. Başlangıç: müşteri, ürün, satış, servis, alış, kasa hareketi, net kasa,
+   müşteri/tedarikçi borcu ve stok maliyetini kaydet. En son referans:
+   10/25/8/6/19, 26, -15.291,18 TL, 3.700/5.450 TL, 20.417 TL.
+   Yeni gerçek işlemler varsa canlı başlangıcı esas al; farkı raporla.
+2. Ayarlar/Sistem sürümünü, 16 menü ekranının açılışını ve yönetici
+   profilini doğrula. Hesap yönetimi, satış, servis, envanter, alış ve
+   raporların veri okuması ve geçerli/geçersiz taslak davranışı çalışmalı.
+   Taslakları kaydetme. JSON dışa aktarım ve kapalı geri yükleme,
+   v95 ve test temizliği kilitlerini kontrol et; geri yükleme yapma.
+3. 01 tarama + 02 prova sonuçlarını kullanıcıdan edin. SQL kurulum
+   sonucu V101_INSTALLED ve V101_NO_PROFILE_READ_DENIED doğrulanmadan
+   DB güvenliğini geçti sayma. Prova rolleri ve gerçek JWT role farkını
+   belirt. Yönetici özel işlem geçmişi okumalarını kontrol et.
+4. Varsa yetkili, aktif yönetici ve mevcut düşük yetkili personel
+   oturumlarıyla modül erişimi ve UI yetkilerini karşılaştır. Anon ve
+   pasif oturum için yalnız izinli kullanım; veritabanı tarafında
+   gerçek RLS/ACL kanıtı yoksa başarı sayma. UI butonu pasifliği tek
+   başına sunucu yetki doğrulaması değildir.
+5. Yedek planı ve son tarih yalnız ekranda görülebiliyorsa raporla.
+   Arşiv SHA-256 ve pg_restore okuma kontrolü gerçek çalıştırıldığında
+   doğrula. Ayrı hedefte restore yapılmadıysa Test Edilemedi.
+6. 320/390/1366 px mobil regresyonu. Başlangıç ve bitiş sayaçları
+   eşleşmeli; hiçbir işlem kaydı yaratılmamalı. Fark/hata varsa dur.
+7. Ayrı güvenli geçmiş kopyasında ileride: RPC rolleri (anon, aktif
+   çalışan, pasif, yönetici), çift istek, aynı UUID farklı içerik,
+   iki sekmede son stok, komisyon/iade/tahsilat eşzamanlılığı,
+   yarıda hata rollback, Storage erişimi, yedek kurtarma. Bu senaryolar
+   koşul yoksa Test Edilemedi; aktif canlı kayıt yaratma.
+
+Rapor: Başarılı/Başarısız/Test Edilemedi + kanıt + başlangıç/bitiş
+mutabakatı; gerçek yazma olmadığını belirt. Tam güvenlik onayı verme.

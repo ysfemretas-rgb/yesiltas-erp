@@ -1,0 +1,56 @@
+YEŞİLTAŞ ERP v101-rc1 — KURULUM SONRASI REGRESYON VE GÜVENLİK DENETİMİ
+
+Kullanıcı SQL Editor sonuçları:
+V101_DRY_RUN_ROLLED_BACK, V101_INSTALLED,
+V101_RPC_DRY_RUN_ROLLED_BACK, V101_RPC_INSTALLED.
+Bunlar güvenlik DDL ve negatif RPC provası kanıtıdır; bütün güvenlik,
+eşzamanlılık veya başarılı finans kayıtları test edildi anlamına gelmez.
+
+Canlıda yeni kayıt oluşturma, düzenleme, silme, satış, iade, tahsilat,
+test temizliği, v95 denetimi veya geri yükleme yapma. SQL/RPC yazma
+isteği gönderme. Yalnızca form taslaklarını ve kamuya açık mevcut
+servis takip ekranının okunabilirliğini incele. Varsa mevcut kullanıcı
+oturumlarını kullan; parola, JWT, telefon veya müşteri adını raporlama.
+
+1. Ayarlar/Sistem: v101-rc1; admin oturumu; 16 ana ekran açılmalı.
+2. Başlangıç mutabakatı: müşteri, ürün, satış, servis, alış, kasa hareketi,
+   net kasa, müşteri/tedarikçi borcu, stok maliyeti. Önceki referans:
+   10 / 25 / 8 / 6 / 19, 26, -15.291,18 TL, 3.700 / 5.450 TL,
+   20.417 TL. Legit yeni kayıtlar varsa canlı başlangıcını esas al.
+3. Satış: Toplam Satış/Listesi/ayrıntı eşleşsin. 350 TL sepette %20
+   iskonto, negatif ek maliyet ve satılabilir stok aşımı engellensin.
+   Hesap dağılımı görünür, hesap yokken satış düğmesi pasif; final.1
+   iade açıklaması korunur. Hiçbir taslak kaydedilmez.
+4. Teknik Servis: negatif ücret/işçilik ve %5 üzeri iskonto engellensin.
+   Geçerli 0 TL ücret, parça ekleme/çıkarma taslağı çalışsın.
+   Geçmiş 6 kayıt açılıp mevcut ödeme/borç bilgisi okunabilsin.
+5. Alış, Tedarikçiler: alış listeleri ve borç toplamları eşleşsin.
+   Tedarikçi ödeme formu açılabilsin, geçersiz tutar reddedilsin; gerçek
+   ödeme GÖNDERME. 60+40 TL masraf önizlemesi toplamı 100 TL; kaydetme.
+6. Kasa, Envanter, Raporlar: toplamları mutabakatla karşılaştır.
+   Hesap yönetimi, stok rezervasyonu, barkod ve maliyet panelleri açılsın.
+   YTS-0008 gibi geçmiş satışların maliyet gösterimi korunsun.
+7. Kamuya açık servis sorgulama: boş ve geçersiz kod/telefon son 4
+   haneli sorgu reddedilmeli veya sonuçsuz olmalı. Eğer kullanıcıya ait
+   mevcut geçerli QR/servis kodu ve doğrulama bilgisi zaten mevcutsa
+   yalnızca tek geçerli salt okunur sorgu. Kodlu sorguda müşteri adı
+   baş harf + ***; QR sayfasında eski maskeli ad formatı; iki ekranda
+   arıza açıklaması gizli. Durum ve maliyet bilgisi hâlâ görünür.
+   Gerçek kimlik/telefon/UUID/QR içeriğini rapora koyma. Uygun örnek
+   yoksa pozitif eşleşme "Test Edilemedi". Toplu sorgu, brute force yok.
+8. Sistem: test temizliği, v95 ve geri yükleme kapalı; JSON aktarma
+   tam DB yedeği değil. Yedek durumu gösterimini okuyabilirsin; dosya
+   kaydı/yedek tarihi yazma yok. Supabase gerçek yedek ve bağımsız
+   restore kanıtı yoksa bunu açıkça belirt.
+9. Gerçek 320, 390, 1366 CSS px: temel ekran/pencereler taşma 0 px.
+10. Son mutabakat başlangıçla eşleşmeli. Gerçek kayıt değişmedi.
+    07-SQL-SON-KONTROL çıktısı varsa değerlendir; 85 RLS, 0
+    TRUNCATE/TRIGGER grant, 41 aktif ve yönetici silme kısıtlayıcı
+    politika ve tüm boolean korumaların true olması beklenir.
+
+Açık kapsam: aktif çalışan/pasif gerçek rol hesabı testleri, başarılı
+tedarikçi ödeme yazımı ve eşzamanlılık, genel ödemenin aynı istekle
+tekrarı, kamu servis sorgularında oran sınırlaması, tam DB/Storage
+yedekleri ve ayrı hedefte restore. Yapılmadıysa "Test Edilemedi".
+Rapor: başarılı/başarısız/test edilemedi, önce-sonra mutabakatı ve
+yeniden üretilebilir hatalar. Tam güvenlik onayı verme.

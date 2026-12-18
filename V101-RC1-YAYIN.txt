@@ -1,0 +1,16 @@
+v101 RC1 — SQL KURULUMU SONRASI YAYIN
+Kullanıcı 03.1 ve 06 SQL'lerinin başarılı kurulum sonuçlarını bildirdi.
+Bu ZIP'te tekrar kurulum SQL'i yoktur. 07 yalnız salt okunur son kontroldür.
+Önceki 03.1 ve 06 SQL'lerini yeniden ÇALIŞTIRMA.
+
+GitHub main (v100-final.1) üzerinde yalnız:
+ lib/version.ts
+ public/version.json
+dosyalarını aynı konuma değiştir. npm run build ve Vercel deployment
+başarılı olmalı. Diğer kaynak dosyalarını değiştirme. tools/backup_db.py
+isteğe bağlı yerel araçtır; GitHub veya Vercel'e koyma. Yedek parolalarını
+hiçbir zaman repoya koyma.
+07-SQL-SON-KONTROL.sql'i SQL Editor'de çalıştır; ardından
+V101-RC1-SON-TEST-PROMPT.txt ile tarayıcı regresyonu gerçekleştir.
+Günlük zamanlayıcı ve geri yükleme provası ayrıca kurulur; bu paket
+gerçek yedek alınmasını veya felaket kurtarmayı doğrulamaz.
