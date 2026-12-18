@@ -40,6 +40,13 @@ interface UserData {
   role: string
 }
 
+// v101-rc1.1: görsel, yetki kararından bağımsızdır.
+function ProfilePortrait({ branded, name, className }: { branded: boolean; name: string; className: string }) {
+  const [failed, setFailed] = useState(false)
+  if (!branded || failed) return <UserCircle className={`${className} shrink-0 text-primary`} aria-label="Profil" />
+  return <img src="/branding/manager-avatar.webp" alt={`${name || "Yönetici"} profil resmi`} className={`${className} shrink-0 rounded-full object-cover ring-1 ring-emerald-500/70`} onError={() => setFailed(true)} />
+}
+
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const routerNav = useRouter()
@@ -97,6 +104,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [darkMode, setDarkMode] = useState(true)
   const [currentUser, setCurrentUser] = useState<UserData | null>(null)
   const [checkingAuth, setCheckingAuth] = useState(true)
+  const [verifiedManager, setVerifiedManager] = useState(false)
 
   const [usdInput, setUsdInput] = useState<string>("")
   // Kur bilgisi artık merkezi useExchangeRates() hook'undan geliyor —
@@ -167,6 +175,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   useEffect(() => {
     const { data: listener } = supabase.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_OUT") {
+        setVerifiedManager(false)
         localStorage.removeItem("yt_user")
         window.location.href = "/login"
       }
@@ -181,13 +190,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     const refreshProfile = async () => {
       try {
         const { data: { session } } = await supabase.auth.getSession()
-        if (!session) return
-        const { data: profile } = await supabase
+        if (!session) {
+          setVerifiedManager(false)
+          return
+        }
+        const { data: profile, error: profileError } = await supabase
           .from("profiles")
           .select("username, full_name, role, permissions, is_active")
           .eq("id", session.user.id)
           .single()
-        if (!profile) return
+        if (profileError || !profile) {
+          setVerifiedManager(false)
+          return
+        }
+        setVerifiedManager(profile.is_active === true && profile.role === "Yönetici")
         if (!profile.is_active) {
           await supabase.auth.signOut()
           localStorage.removeItem("yt_user")
@@ -206,6 +222,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         localStorage.setItem("yt_user", JSON.stringify(updated))
         setCurrentUser(updated)
       } catch (e) {
+        setVerifiedManager(false)
         console.error("Profil tazeleme hatası:", e)
       }
     }
@@ -274,7 +291,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           ⚠️ İnternet bağlantısı yok — değişiklikler kaydedilmiyor olabilir.
         </div>
       )}
-      <div className="flex h-screen w-full min-w-0 max-w-full bg-background transition-colors">
+      <div className="flex h-screen bg-background transition-colors">
         {mobileOpen && (
           <div 
             className="fixed inset-0 bg-black/50 z-40 lg:hidden" 
@@ -314,10 +331,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </div>
           </div>
 
+          {currentUser && collapsed && (
+            <div className="flex justify-center border-b py-3">
+              <ProfilePortrait branded={verifiedManager} name={currentUser.name} className="h-9 w-9" />
+            </div>
+          )}
           {currentUser && !collapsed && (
             <div className="border-b px-3 py-3">
               <div className="flex items-center gap-2 rounded-lg bg-primary/10 p-2">
-                <UserCircle className="h-8 w-8 text-primary" />
+                <ProfilePortrait branded={verifiedManager} name={currentUser.name} className="h-11 w-11" />
                 <div className="min-w-0">
                   <p className="text-xs text-muted-foreground">Hoş geldiniz,</p>
                   <p className="truncate text-sm font-semibold text-foreground">
@@ -371,9 +393,19 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
         </aside>
 
-        <main className="flex-1 overflow-y-auto overflow-x-hidden bg-background min-w-0">
-          <div className="lg:hidden flex items-center justify-between h-14 border-b px-4 bg-card">
-            <div className="flex items-center gap-2">
+        <main
+          className="flex-1 overflow-y-auto overflow-x-hidden bg-background min-w-0"
+          style={{
+            backgroundImage: darkMode
+              ? "linear-gradient(rgba(2,6,23,.70), rgba(2,6,23,.78)), url('/branding/erp-wallpaper.webp')"
+              : "linear-gradient(rgba(255,255,255,.93), rgba(255,255,255,.95)), url('/branding/erp-wallpaper.webp')",
+            backgroundSize: "cover",
+            backgroundPosition: "center center",
+            backgroundRepeat: "no-repeat",
+          }}
+        >
+          <div className="lg:hidden flex items-center justify-between h-14 border-b px-3 bg-card">
+            <div className="flex min-w-0 items-center gap-1.5">
               <Button
                 variant="ghost"
                 size="sm"
@@ -383,11 +415,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 <Menu className="h-5 w-5" />
               </Button>
               <img src="/header-logo.png" alt="Yeşiltaş Teknoloji" className="h-6 w-6" />
-              <span className="text-sm font-bold text-foreground">Yeşiltaş</span>
+              <span className="truncate text-sm font-bold text-foreground">Yeşiltaş</span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1">
               <GlobalSearch />
               <NotificationBell />
+              {currentUser && <ProfilePortrait branded={verifiedManager} name={currentUser.name} className="h-8 w-8" />}
             </div>
           </div>
 

@@ -1,0 +1,36 @@
+YEŞİLTAŞ ERP v101-rc1.1 — GÖRSEL GÜNCELLEME
+Hedef: mevcut v101-rc1. Bu paket güvenlik SQL'lerine/işletme verilerine dokunmaz.
+Yönetici avatarı mevcut profiles sorgusundaki aktif Yönetici rolüne göre görünür.
+Tüm yöneticiler aynı avatarı görür (mevcut denetimde yalnız bir aktif yönetici var).
+Görseller public statik varlıklardır; avatarın arayüzde yöneticiye gösterilmesi
+dosyayı anonim URL erişimine karşı gizli kılmaz. Duvar kâğıdı tüm ERP panelinde
+görünür; giriş sayfası ve kamu servis sorgusu değiştirilmez.
+
+DOSYALAR (projenin kök yoluna göre):
+ app/dashboard/layout.tsx
+ public/branding/manager-avatar.webp
+ public/branding/erp-wallpaper.webp
+ lib/version.ts
+ public/version.json
+
+ÖNERİLEN GÜVENLİ GÜNCELLEME:
+1. GitHub'daki güncel v101-rc1 commit'ini koru.
+2. ERP-GORSEL.patch, eldeki orijinal layout kaynağına göre yalnız ilgili
+   satırları değiştirir. Güncel repo kökünde:
+     git apply --check "<paket yolu>/ERP-GORSEL.patch"
+     git apply "<paket yolu>/ERP-GORSEL.patch"
+   Check başarısızsa DUR; dosyanın güncel kopyasını paylaş.
+3. Yukarıdaki diğer dört dosyayı aynı yollarla kopyala.
+   app/dashboard/layout.tsx hazır kopyası yalnızca mevcut layout ile
+   kaynak eşleşiyorsa doğrudan değiştirilebilir. V63 temel kaynağı
+   üzerinde oluşturuldu; güncel GitHub dosyasının tamamı bu oturumda
+   doğrudan alınamadı. Daha yeni değişikliklerin silinmemesi için
+   bağlamsal patch tercih edilir. Patch uygulandıysa layout'u ayrıca
+   kopyalama. GitHub web arayüzünde farkı karşılaştırmadan layout'u
+   değiştirme.
+4. npm run build; başarılıysa commit ve Vercel yayın.
+5. V101-RC1.1-TEST-PROMPT.txt ile salt okunur kontrol.
+SQL YOK. 03.1/06 veya temizlik/restore SQL'lerini tekrar çalıştırma.
+Paket doğrulaması: görseller özgün dosyalarla byte düzeyinde eşleşiyor;
+patch mevcut eldeki layout üzerinde git apply --check geçti.
+Tam Next.js build ve canlı tarayıcı testleri burada yapılmadı.

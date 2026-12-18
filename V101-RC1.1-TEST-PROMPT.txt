@@ -1,0 +1,24 @@
+Yeşiltaş ERP v101-rc1.1 — görsel regresyon.
+Canlı kayıt oluşturma/düzenleme/silme, SQL/RPC yazma, temizleme,
+yedekleme tarihi güncelleme veya geri yükleme yapma.
+1. Ayarlar/Sistem v101-rc1.1 ve yönetici oturumu doğrula.
+2. Açık yan menüde yönetici avatarı Yu­suf Emre Taş'ın gönderdiği
+   orijinal portre olmalı; daraltılmış menüde ve mobil üst çubukta da
+   yuvarlak, bozulmadan görünmeli. Oturum doğrulanmadan portre çıkmamalı.
+3. Ana Sayfa ve diğer ERP modüllerinde orijinal Yeşiltaş ERP duvar
+   kâğıdı, koyu temada arka plan olarak görünmeli. Kartlar, uyarılar,
+   tablolar ve düğmeler okunabilir olmalı; görsel tıklamaları engellememeli.
+   Açık tema varsa arka planın açık örtüsünü kontrol et, sonra eski temaya dön.
+4. 320, 390, 1366 gerçek CSS px'de profil ve mobil üst menü taşmasın.
+   Logo, arama, bildirim ve menü düğmeleri erişilebilir olsun.
+5. Varsa mevcut aktif normal personel oturumunda standart profil ikonu
+   görünsün. Ayrı test hesabı yoksa Test Edilemedi yaz; yeni hesap açma.
+6. Başlangıç ve bitiş mutabakatı: müşteri/ürün/satış/servis/alış
+   10/25/8/6/19, kasa 26 ve -15.291,18 TL; borç 3.700/5.450 TL.
+   Gerçek yeni kayıt varsa başlangıç değerini esas al. Veri değişmemeli.
+7. 16 ana ekran açılmalı. Kasa, satış, servis, envanter ve alışların
+   önceki taslak doğrulaması ve güvenlik kilitleri korunmalı.
+8. SQL gerekmez. v101 güvenlik fonksiyonları değişmedi;
+   bu görsel test güvenlik ve yedek geri yükleme onayı değildir.
+Rapor: başarılı/başarısız/test edilemedi; hata varsa ekran adı ve
+gerçek CSS genişliğiyle tekrar adımını belirt.
