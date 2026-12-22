@@ -1,0 +1,62 @@
+YEŞİLTAŞ ERP v102-rc1 — Hızlı Fiyat Teklifi (23.12.2026)
+Ön koşul: v101-rc1.1 canlıda, v101 güvenlik ve RPC SQL kurulu.
+Bu bir DEĞİŞİKLİK paketidir, tam repo değildir. Canlıda hiçbir işlem yapılmadı.
+
+KURULUM
+1. GitHub main dalının güncel bir kopyasını al, ayrı dalda çalış (örn. v102-rc1).
+   Mevcut DB/Storage yedeğini doğrula. Önce 03-V102-SON-KONTROL.sql'deki
+   işletme sayımlarını ERP ekranından not al (yeni tablolar kurulmadan bu SQL çalışmaz).
+2. Supabase SQL Editor: sql/01-V102-PROVA.sql dosyasının tamamını bir kez çalıştır.
+   Son SELECT V102_DRY_RUN_ROLLED_BACK ve 964 katalog kaydını göstermeli; son
+   komut ROLLBACK. Hiçbir hata varsa DUR, çıktıyı paylaş. Prova bir kurulum değildir.
+3. Hata yoksa sql/02-V102-KURULUM.sql tamamını bir kez çalıştır. Tek transaction
+   içinde beş bağımsız tablo, doğrulama fonksiyonu, RLS, 10 işçilik kuralı ve 964
+   katalog kaydı eklenir. Tekrar kurulumda mevcut fiyat ayarları/katalog satırları
+   ON CONFLICT DO NOTHING ile korunur. İşletme tablolarına yazılmaz.
+4. sql/03-V102-SON-KONTROL.sql çalıştır. İlk kurulumda 964 katalog, 1 eksik fiyat,
+   10 kural, 0 teklif, 0 tedarikçi fiyatı, 5 RLS, 0 anonim tablo yetkisi beklenir.
+   Eski 85 tablo dışında beş yeni tablo vardır. Eski v101 SQL'i yeniden çalıştırma.
+5. Güncel GitHub kopyasına SADECE app/dashboard/quick-quotes/page.tsx,
+   components/QuickQuoteShortcut.tsx, lib/quickQuote102.ts,
+   lib/quickQuoteImport102.ts, lib/version.ts, public/version.json dosyalarını
+   aynı yollarla ekle. SQL ve dokümanlar uygulama çalıştırma dosyaları değildir.
+   data/ kaynak kataloğu referans ve yeniden içe aktarma içindir; public altına koyma.
+6. Repo kökünde:
+   git apply --check MENU-VE-ANA-SAYFA.patch
+   git apply MENU-VE-ANA-SAYFA.patch
+   Patch uyuşmazsa dur. layout.tsx veya ana sayfanın eski sürümünü kopyalama.
+   Manuel alternatif: layout.tsx'de mevcut menuItems listesine Teknik Servis
+   sonrasında Wrench ikonlu /dashboard/quick-quotes "Hızlı Fiyat Teklifi" ekle.
+   map içinde bu route için !verifiedManager ise null dön (v101-rc1.1
+   verifiedManager değişkeni korunmalı). Ana sayfaya QuickQuoteShortcut import
+   et ve Quick Actions bölümünün hemen önüne <QuickQuoteShortcut /> ekle.
+7. npm run build. TypeScript/Next derleme hatası olursa yayınlama.
+   Bu ortamda npm bağımlılıkları ve PostgreSQL hazır değildi; tam Next build ve
+   DB kurulumu çalıştırılmadı. Yerel hesap testleri ve kaynak patch provası geçti.
+8. Vercel önizleme, sonra canlı yayın. Aktif test promptunu kullan.
+
+HESAPLAMA: USD referans maksimum + 3,5 USD fark; kesin tedarikçi ya da manuel
+USD fiyatında fark uygulanmaz. Kur: mevcut useExchangeRates; ilk satırda
+sabitlenir. Fallback kuru kullanılmaz; gerektiğinde açıkça manuel girilir.
+Alış maliyetine ek gider ve sabit gider, işlem bazlı işçilik ve alış maliyetine
+kâr/garanti rezervi, satışa ek oran uygulanır. Her parasal bileşen kuruşa,
+her işlem toplamı yukarı yuvarlama adımına yuvarlanır. Çoklu teklif toplamı
+satırların toplamıdır. Varsayımlar düzenlenebilir; vergi ve tedarikçi teyidi gerekli.
+Katalog referansı 21.12.2026 tarihli, tedarikçi bilinmiyor.
+
+KAPSAM: Yalnız aktif yönetici (v101_active_manager); maliyetler halka açık değil.
+Müşteri görünümü yalnız görsel gizleme, güvenlik sınırı değildir.
+Teklif geçmişi son 200 kayıt; kabul/red/bekliyor. Teklifin maliyeti ve kur snapshot
+olarak saklanır, yalnız durum güncellenebilir. İlk kayıt ve tekrar aynı taslak
+için UUID ile korunur. Farklı tarayıcıdan farklı taslaklar ayrı kayıtlardır.
+WhatsApp yalnız mesajı açar, otomatik göndermez. PDF tarayıcı yazdır/kaydet.
+Kabul edilen teklif teknik servis sayfasını açar; otomatik form aktarımı
+bu sürümde YOK, gerçek servis kaydı kullanıcı tarafından manuel açılır.
+Tedarikçi fiyatları bağımsız isimli referans kayıtlarıdır; muhasebe
+tedarikçi kartı veya stok kaydı değildir.
+
+İçe aktarma: sağlanan katalog JSON dosyası (en fazla 2000 satır) veya
+Tedarikçi Excel/JSON (en fazla 1000 satır); şablon başlıkları:
+product_id,supplier,usd,quoted_on,availability (unknown/available/unavailable).
+Tarih YYYY-AA-GG metni, USD pozitif ve en çok dört ondalık. Önizleme ve onay
+gerekir; eksik kayıt silinmez. Katalogdaki ürün kodlarını kullan.

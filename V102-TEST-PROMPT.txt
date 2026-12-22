@@ -1,0 +1,39 @@
+YEŞİLTAŞ ERP v102-rc1 – Aktif hızlı fiyat teklifi denetimi
+Canlı işletme kayıtlarına dokunma. Yalnız qq102 teklif/tedarikçi tablolarında
+TEST_V102_ önekli sentetik kayıtlar oluşturulabilir. SMS/WhatsApp gönderme.
+SQL Editor kurulum sonucu ve gerçek Vercel build sonucunu kaydet.
+Başlangıç ve bitiş müşteri, ürün, satış, servis, alış, kasa hareketi/net kasa,
+müşteri/tedarikçi borcu ve stok maliyetini karşılaştır. Kur farkını ayrı belirt.
+
+1. v102-rc1, 16 eski ekran + yeni Hızlı Fiyat Teklifi; avatar ve duvar kâğıdı.
+   Ana sayfa kısayolu ve ayrı yan menü. 320/390/1366 px yatay taşma ölç.
+2. Katalog 964 satır, model iPhone 14 Pro seç: Pro Max karışmamalı. Ekran
+   kalite seçeneklerini, doğru Türkçe aramayı, 10 işlem kuralını kontrol et.
+3. Manuel kur 50, iPhone 6S batarya 5 USD PDF referansı + 3,5 USD fark:
+   alış 425, işçilik 300, kâr 106,25, garanti 21,25, toplam 900 TL.
+   Kesin manuel 5 USD: alış 250, toplam 650 TL. 0/negatif/harfli/çok ondalık
+   değerleri ve iPhone 7 LCD fiyatı eksik satırını test et; kesin fiyat girilmeden
+   teklif satırı oluşmamalı. ERP kuru fallback ise teklif hesaplanmamalı.
+4. iPhone 6S ekran ve batarya seç, tek cihazda iki işlem ekle. Her satır toplamı
+   toplanmalı. Aynı işlem ikinci defa eklenmemeli. Kur ilk satırda sabitlenmeli.
+   Satır çıkarma/temizleme; kaydetmeden yenileme sonucunda geçmişte kayıt olmamalı.
+5. Bir parçaya TEST_V102_TED_A 5 USD ve TEST_V102_TED_B 6 USD fiyatı ekle,
+   stok durumları ve tarih görünmeli; ucuz/pahalı arasında seç; kesin teklife
+   3,5 USD fark uygulanmamalı. Stok yok seçeneği seçilememeli.
+6. TEST_V102_MUSTERI adıyla teklif kaydet, aynı düğmeye tekrar bas:
+   aynı taslak için tek UUID. Yenile, geçmişten tutar/kur/işçilik/kaliteyi aç.
+   Kabul ve ret durumlarını değiştir; hiçbir finans veya stok hareketi oluşmamalı.
+   Kabul edilen teklif teknik servisi açabilir; gerçek servis KAYDETME.
+7. Müşteri görünümü ile maliyetleri gizle, kopyalanan metin/PDF'de maliyet/kâr/
+   tedarikçi adı bulunmamalı. WhatsApp gönderme yok; metin önizlemesi yeterli.
+8. Yönetici ayarı taslağında geçersiz değerleri dene. Global ayarları kaydetme;
+   ayrı güvenli testte değiştirilecekse başlangıç değerini kaydet ve geri al.
+   Katalog/tedarikçi import şablonu indir; bozuk dosya ve mükerrer kod reddedilmeli;
+   geçerli TEST_V102_ tedarikçi dosyası önizlemesinde Vazgeç, kalıcı yazma yok.
+9. Normal ve pasif rol mevcutsa direkt URL ile erişim ve RPC/RLS kontrolü:
+   yetkisiz role yeni tablolar okunamamalı/yazılamamalı. Anonim Zugriff yok.
+   Yeni rol/hesap açma, gerçek rol değiştirme, kimlik doğrulama verisini raporlama.
+10. Son mutabakat ve ekran görüntüleri, başarılı/başarısız/test edilemedi olarak
+    her senaryoyu raporla. Sentetik yeni tablo kayıtlarının UUID/kodunu bildir,
+    onları otomatik temizleme. Test kapsamı dışı: gerçek finans yazımı, bağımsız
+    DB restore, otomatik servis form prefill.
