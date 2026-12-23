@@ -2,6 +2,9 @@
 import { useState,useEffect,useMemo,useRef } from "react"
 import type { ReactNode } from "react"
 import Link from "next/link"
+import MarketPrice103 from "@/components/MarketPrice103"
+import {applyMarketSelection,strategyLabels} from "@/lib/marketPrice103"
+import type {MarketSelection,Strategy} from "@/lib/marketPrice103"
 import { Calculator, Plus, Trash2, Copy, Printer, Save, Search, Settings, History, Eye, RefreshCw } from "lucide-react"
 import { supabase,fetchAllRows } from "@/lib/supabase"
 import { useExchangeRates } from "@/hooks/useExchangeRates"
@@ -49,6 +52,7 @@ export default function QuickQuotesPage(){
  const [manual,setManual]=useState("")
  const [manualRate,setManualRate]=useState("")
  const [lines,setLines]=useState<QuoteLine[]>([])
+ const [marketChoice,setMarketChoice]=useState<{baseKey:string; selection:MarketSelection}|null>(null)
  const [frozenRate,setFrozenRate]=useState<{value:number;source:string}|null>(null)
  const [customer,setCustomer]=useState("")
  const [notice,setNotice]=useState("")
@@ -73,7 +77,7 @@ export default function QuickQuotesPage(){
   const tick=++generation.current
   const {data:allowed,error}=await supabase.rpc("v101_active_manager")
   if(!alive.current||tick!==generation.current)return
-  if(error||allowed!==true){setAccess('denied');setCatalog([]);setOffers([]);setHistory([]);setLines([]);setCustomer("");setDevice("");setFrozenRate(null);setSelectedHistory(null);setImportPreview(null);setSettings(null);setRules([]);request.current=null;return}
+  if(error||allowed!==true){setAccess('denied');setMarketChoice(null);setCatalog([]);setOffers([]);setHistory([]);setLines([]);setCustomer("");setDevice("");setFrozenRate(null);setSelectedHistory(null);setImportPreview(null);setSettings(null);setRules([]);request.current=null;return}
   try{
    const [c,r,s,o,h]=await Promise.all([
     fetchAllRows("qq102_catalog","id",true),
@@ -88,7 +92,7 @@ export default function QuickQuotesPage(){
    setSettingInputs([s.data.markup_usd,s.data.extra_pct,s.data.fixed_try,s.data.sale_extra_pct,s.data.round_try].map(String));setAccess('ok')
   }catch(e){if(alive.current&&tick===generation.current){setAccess('denied');setNotice("Modül yüklenemedi: "+errorMessage(e))}}
  }
- useEffect(()=>{alive.current=true;void readData();const {data}=supabase.auth.onAuthStateChange((event,session)=>{const id=session?.user.id??null;if(event==="INITIAL_SESSION"){sessionOwner.current=id;return}if(event==="SIGNED_OUT"||sessionOwner.current!==id||event==="USER_UPDATED"){sessionOwner.current=id;generation.current++;setLines([]);setFrozenRate(null);setCustomer("");setDevice("");setSelectedHistory(null);setImportPreview(null);request.current=null;setAccess('loading');setTimeout(()=>{if(alive.current)void readData()},0)}});return()=>{alive.current=false;generation.current++;data.subscription.unsubscribe()}},[])
+ useEffect(()=>{alive.current=true;void readData();const {data}=supabase.auth.onAuthStateChange((event,session)=>{const id=session?.user.id??null;if(event==="INITIAL_SESSION"){sessionOwner.current=id;return}if(event==="SIGNED_OUT"||sessionOwner.current!==id||event==="USER_UPDATED"){sessionOwner.current=id;generation.current++;setMarketChoice(null);setLines([]);setFrozenRate(null);setCustomer("");setDevice("");setSelectedHistory(null);setImportPreview(null);request.current=null;setAccess('loading');setTimeout(()=>{if(alive.current)void readData()},0)}});return()=>{alive.current=false;generation.current++;data.subscription.unsubscribe()}},[])
  const models=useMemo(()=>Array.from(new Set(catalog.filter(p=>fold(p.brand+" "+p.model).includes(fold(search))).map(p=>p.brand+" "+p.model))).sort((a,b)=>a.localeCompare(b,'tr')).slice(0,100),[catalog,search])
  const parts=useMemo(()=>catalog.filter(p=>p.brand+" "+p.model===device&&(!service||p.service===service)),[catalog,device,service])
  const part=parts.find(p=>p.id===partId)
@@ -105,15 +109,19 @@ export default function QuickQuotesPage(){
  return {line:calculateLine(part,rule,settings,rateInfo.value,override===undefined?picked:undefined,override),error:""}
  }catch(e){return {line:null,error:errorMessage(e)}}
  },[part,settings,rules,rateInfo,manual,picked])
+ const baseKey=calculated.line?JSON.stringify(calculated.line):""
+ useEffect(()=>{setMarketChoice(null)},[baseKey])
+ const activeMarket=baseKey&&marketChoice?.baseKey===baseKey?marketChoice.selection:null
+ const quoteLine=calculated.line && activeMarket ? applyMarketSelection(calculated.line,activeMarket):calculated.line
  const settingValidation=validatePricingFields(settingInputs,settingsFields)
  const ruleValidation=validatePricingFields(ruleInputs,ruleFields)
  const selectedRule=rules.find(r=>r.service===ruleService)
  const total=sumLines(lines)
  const msg=customerMessage(device,lines,customer)
- function resetPart(){setPartId("");setSupplier("");setManual("")}
- function clearDraft(){setLines([]);setFrozenRate(null);setCustomer("");request.current=null}
+ function resetPart(){setMarketChoice(null);setPartId("");setSupplier("");setManual("")}
+ function clearDraft(){setMarketChoice(null);setLines([]);setFrozenRate(null);setCustomer("");request.current=null}
  async function action(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setNotice("");try{await fn()}catch(e){setNotice(errorMessage(e))}finally{lock.current=false;setBusy(false)}}
- function addLine(){if(!calculated.line||!rateInfo||lines.length>=30)return;if(lines.some(l=>l.service===calculated.line?.service)){setNotice("Aynı işlem zaten teklifte var; önce mevcut satırı kaldırın.");return}if(total+calculated.line.total>999999999){setNotice("Teklif tutarı sınırı aşıldı.");return}setFrozenRate(rateInfo);setLines([...lines,calculated.line]);setNotice("");resetPart()}
+ function addLine(){if(!quoteLine||!rateInfo||lines.length>=30)return;if(lines.some(l=>l.service===quoteLine?.service)){setNotice("Aynı işlem zaten teklifte var; önce mevcut satırı kaldırın.");return}if(total+quoteLine.total>999999999){setNotice("Teklif tutarı sınırı aşıldı.");return}setFrozenRate(rateInfo);setLines([...lines,quoteLine]);setNotice("");resetPart()}
  async function saveQuote(){if(!lines.length||!frozenRate||!device)return;await action(async()=>{
   const payload={customer:customer.trim(),device,rate:frozenRate.value,rate_source:frozenRate.source,lines,total}
   const serialized=JSON.stringify(payload)
@@ -215,8 +223,9 @@ export default function QuickQuotesPage(){
        <Field label="Stok durumu"><select className={field} value={availability} onChange={e=>setAvailability(e.target.value as SupplierQuote['availability'])}><option value="unknown">Teyit gerekli</option><option value="available">Tedarikçi stok bildirdi</option><option value="unavailable">Stok yok</option></select></Field>
        <button className={btn} disabled={busy} onClick={()=>void saveOffer()}>Tedarikçi fiyatını kaydet</button>
       </div></details></>}
-      {calculated.line?<div className="rounded-md bg-slate-800 p-3"><div className="text-sm text-slate-300">Tahmini teklif</div><strong className="text-xl text-emerald-400">{money(calculated.line.total)}</strong>{!customerView&&<div className="mt-2 grid grid-cols-2 gap-2 text-xs"><span>Alış {money(calculated.line.cost)}</span><span>İşçilik {money(calculated.line.labor)}</span><span>Kâr ekleme {money(calculated.line.profit)}</span><span>Garanti payı {money(calculated.line.warranty)}</span><span>Satış eki {money(calculated.line.saleExtra)}</span><span>Yuvarlama {money(calculated.line.rounding)}</span></div>}</div>:<p className="text-sm text-amber-300">{calculated.error}</p>}
-      <button disabled={!calculated.line||busy} className={primary+" w-full"} onClick={addLine}><Plus size={16}/>Teklife ekle</button>
+      {!customerView&&<MarketPrice103 key={part.id} part={part} base={calculated.line?.total??null} step={settings?.round_try??50} selected={activeMarket} busy={busy} onReset={()=>setMarketChoice(null)} onApply={selection=>{if(calculated.line&&selection.price>=calculated.line.total)setMarketChoice({baseKey,selection})}}/>}
+      {quoteLine?<div className="rounded-md bg-slate-800 p-3"><div className="text-sm text-slate-300">Tahmini teklif</div><strong className="text-xl text-emerald-400">{money(quoteLine.total)}</strong>{!customerView&&<div className="mt-2 grid grid-cols-2 gap-2 text-xs"><span>Alış {money(quoteLine.cost)}</span><span>İşçilik {money(quoteLine.labor)}</span><span>Kâr ekleme {money(quoteLine.profit)}</span><span>Garanti payı {money(quoteLine.warranty)}</span><span>Satış eki {money(quoteLine.saleExtra)}</span><span>Yuvarlama {money(quoteLine.rounding)}</span>{quoteLine.marketAdjustment!==undefined&&<span>Piyasa fiyat farkı {money(quoteLine.marketAdjustment)}</span>}</div>}</div>:<p className="text-sm text-amber-300">{calculated.error}</p>}
+      <button disabled={!quoteLine||busy} className={primary+" w-full"} onClick={addLine}><Plus size={16}/>Teklife ekle</button>
      </div>}
     </section>
     <section className={panel}>
@@ -262,7 +271,7 @@ export default function QuickQuotesPage(){
      <p className="text-xs text-slate-400 break-words">{l.supplier} • {l.quoted_on} • {l.usd} USD</p>
      <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs break-words">
       {([["Alış maliyeti",l.cost],["İşçilik",l.labor],["Kâr ekleme",l.profit],["Garanti payı",l.warranty],["Satış eki",l.saleExtra],["Yuvarlama",l.rounding],["Teklif tutarı",l.total]] as const).map(([label,value])=><div key={label}><dt className="text-slate-400">{label}</dt><dd className="font-medium">{typeof value==="number"&&Number.isFinite(value)?money(value):"Kayıtlı değil"}</dd></div>)}
-     </dl>
+     </dl>{l.marketAdjustment!==undefined&&<p className="text-xs text-slate-300 break-words">Piyasa fiyat farkı: {money(l.marketAdjustment)} • {strategyLabels[l.marketStrategy as Strategy]||"Kayıtlı öneri"} • {l.marketScope==="ankara"?"Ankara":"Tüm bölgeler"} • {l.marketSampleCount} kaynak • Medyan {l.marketMedian!==undefined?money(l.marketMedian):"—"} • {l.marketDate}</p>}
     </div>)}
    </div>}<div className="flex flex-wrap gap-2">{(["pending","accepted","rejected"] as const).map(s=><button key={s} className={selectedHistory.status===s?primary:btn} disabled={busy||selectedHistory.status===s} onClick={()=>void setStatus(selectedHistory,s)}>{statusLabel[s]}</button>)}</div><div className="flex flex-wrap gap-2"><button className={btn} onClick={()=>void copy(customerMessage(selectedHistory.device,selectedHistory.lines,selectedHistory.customer))}>Mesajı kopyala</button><button className={btn} onClick={()=>output(customerMessage(selectedHistory.device,selectedHistory.lines,selectedHistory.customer))}>Yazdır / PDF</button>{selectedHistory.status==="accepted"&&<Link className={btn} href="/dashboard/repairs">Teknik servisi aç (manuel kayıt)</Link>}</div></div>}
   </section>}

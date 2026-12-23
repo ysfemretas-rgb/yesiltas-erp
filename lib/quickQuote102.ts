@@ -8,6 +8,7 @@ export interface PricingSettings { id:number; markup_usd:number; extra_pct:numbe
 export interface QuoteLine {
  product_id:string; brand:string; model:string; service:string; quality:string; product:string
  supplier:string; quoted_on:string; usd:number; source:'reference'|'supplier'|'manual'
+ marketAdjustment?:number; marketStrategy?:string; marketSampleCount?:number; marketMedian?:number; marketScope?:string; marketDate?:string
  rate:number; cost:number; labor:number; profit:number; warranty:number; saleExtra:number; rounding:number; total:number
 }
 export const money = (v:number) => new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY'}).format(v)

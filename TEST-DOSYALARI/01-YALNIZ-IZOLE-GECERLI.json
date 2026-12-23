@@ -1,0 +1,35 @@
+[
+  {
+    "product_id": "YTQ-3A883F963AA8",
+    "source_name": "TEST_V103_A",
+    "source_url": "",
+    "observed_on": "2026-12-23",
+    "kind": "repair",
+    "region": "ankara",
+    "price_try": 3500,
+    "matched": true,
+    "tax_included": true
+  },
+  {
+    "product_id": "YTQ-3A883F963AA8",
+    "source_name": "TEST_V103_B",
+    "source_url": "",
+    "observed_on": "2026-12-23",
+    "kind": "repair",
+    "region": "ankara",
+    "price_try": 4000,
+    "matched": true,
+    "tax_included": true
+  },
+  {
+    "product_id": "YTQ-3A883F963AA8",
+    "source_name": "TEST_V103_C",
+    "source_url": "",
+    "observed_on": "2026-12-23",
+    "kind": "repair",
+    "region": "ankara",
+    "price_try": 4500,
+    "matched": true,
+    "tax_included": true
+  }
+]

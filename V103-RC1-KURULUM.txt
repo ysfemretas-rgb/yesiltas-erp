@@ -1,0 +1,24 @@
+YEŞİLTAŞ ERP v103-rc1 | Piyasa fiyat analizi | 23.12.2026
+Taban: v102-rc3 paketindeki gerçek quick-quotes sayfası ve v102 fiyat motoru. Yalnız bu dosyalar değiştirilir; full repo değildir. Mevcut görünüm, menü, avatar, eski modüller ve 964 katalog kaydı korunur.
+
+KURULUM
+1. Mevcut GitHub commit ve Supabase veritabanı yedeğini doğrula. v102-rc3 kurulmuş olmalı. Önce izole ortam önerilir.
+2. Supabase SQL Editor: 01-V103-PROVA.sql çalıştır. Beklenen V103_MARKET_DRY_RUN_ROLLED_BACK. Hata varsa dur; kalıcı kurulum yapma.
+3. Prova başarılıysa 02-V103-KURULUM.sql çalıştır. Beklenen V103_MARKET_INSTALLED. 03-V103-KONTROL.sql salt okunur; RLS true, iki politika, anonim okuma/yazma false, istemci değiştirme/silme false ve ilk kurulumda 0 gözlem beklenir. Bunlar rol oturum testinin yerine geçmez.
+4. ZIP içindeki app/, components/, lib/, public/ ve tests/ klasörlerinden dosyaları GitHub'da aynı yollara kopyala. Diğer dosyaları silme. TEST-DOSYALARI/ ve talimatları GitHub'a yükleme. Vercel dağıtımını bekle, gerçek build logunu kontrol et.
+5. v103-rc1 Sistem sürümünü kontrol et ve aktif doğrulama promptunu çalıştır. Canlıda örnek fiyat kaydetme; eski TEST_V102 kayıtlarını koru.
+
+KULLANIM
+Hızlı Fiyat Teklifi → cihaz → işlem → parça/kalite → Piyasa fiyat analizi.
+Piyasada ara düğmesi seçili cihaz ve işlem için Google araştırma sayfası açar (otomatik veri çekmez).
+Teyit edilmiş servis gözlemini TL tutarı, kaynak, gün, bölge, tür, eşleşme ve vergi durumu ile ekle. Kaynak bağlantısı isteğe bağlı; yalnız HTTPS. Her fiyat gözlemi yeni satırdır; aynı gün/ürün/kaynak/tür/bölge tekrarına izin verilmez. Gözlem tablosu uygulamada güncellenemez ve silinemez.
+Ankara veya tüm kayıtlı bölgeler filtresi. Bağımsız teknik servis fiyatları karşılaştırılır; yetkili servis ve perakende parçalar geçmişte ayrı tür olarak kalır. Aynı ürün kodu, aynı kalite/işlem (kullanıcının teyidi), aynı vergi dahil fiyat tabanı, son 30 gün ve her kaynağın son gözlemi kullanılır. Kalite belirtilmemişse öneri yok.
+En az 3 farklı kaynak olmadan öneri yoktur. Rekabetçi=min, Dengeli=medyan, Premium=max; mevcut hesaplanan teklif tutarı korunur. Öneriler mevcut yuvarlama kuralına göre yukarı yuvarlanır. Vergi maliyetini ayrıca hesaplamaz; maliyet motoru mevcut v102 kurallarıyla çalışır.
+Öneri yalnız düğmesine basılınca taslağa uygulanır, kullanıcı isterse hesaplanan fiyata döner. Sepete ekleme ve kaydetme ayrı adımlardır. Geçmişe uygulanmış fiyat farkı ve örneklem bilgisi yazılır; müşteri mesajı/PDF kaynakları ve maliyetleri göstermez.
+JSON şablonu seçili katalog koduyla boş alanlar üretir; 1–100 kayıt önizlenir, açık onay olmadan yazılmaz. TEST-DOSYALARI sentetiktir; gerçek piyasa fiyatı değildir.
+Piyasa verileri boş başlar. Hiçbir fiyat uydurularak eklenmemiştir.
+
+KORUMA VE SINIRLAR
+Yalnız yeni qq103_market_prices tablosuna gözlem kaydı yazar; stok, kasa, müşteri borcu, tedarikçi borcu, eski teklif motoru ve geçmiş fiyatlar değişmez. Mevcut v101 aktif yönetici fonksiyonu + RLS + kısıtlı sütun izni uygulanır. Yeni tablonun canlı rol testi yapılmadı.
+Otomatik günlük web taraması, tedarikçi API bağlantısı, gerçek piyasa araştırması, scraper, cron ve Excel piyasa aktarımı bu RC'de YOKTUR. Güncellik 30 gün üzerinden okunurken otomatik hesaplanır. Piyasa örneklemi tüm Türkiye'yi temsil etmez; aynı işletmenin farklı kaynak adlarıyla kaydedilmemesi kullanıcı sorumluluğundadır. Verinin kaynak sayfasıyla eşleşmesi elle teyit edilir.
+Yerel Node 24 ile 9 yeni + 17 eski birim testi geçti. Eski testlerde .ts import uzantısı yalnız geçici test kopyasında düzeltildi; kaynaklara müdahale edilmedi. Next/Vercel build, TSX tam type-check, PostgreSQL prova ve canlı yazma yapılmadı. FINAL değildir.
