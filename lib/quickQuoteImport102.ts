@@ -25,3 +25,9 @@ export function parseOffers(raw:unknown,ids:Set<string>):SupplierQuote[]{
   return {product_id,supplier,usd:amount(p.usd),quoted_on:date(p.quoted_on),availability}
  })
 }
+
+// Şablon yalnızca katalog satırı ve kaynak tarihi taşır; teklif/tedarikçi verisi içermez.
+export function catalogTemplate(part:CatalogPart) {
+ const {source_date,...product}=part
+ return {source:{date:source_date},products:[product]}
+}

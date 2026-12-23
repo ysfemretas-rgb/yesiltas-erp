@@ -1,0 +1,18 @@
+YEŞİLTAŞ ERP v102-rc2 — 23.12.2026
+Dayanak: GitHub main d312c8f, v102-rc1 canlı denetimi.
+Bu ZIP değişen gerçek dosyaları içerir; tam proje arşivi değildir.
+
+1. GitHub ana dalındaki mevcut dosyaları yedekleyin. ZIP'i açın, app/, components/, lib/, public/ ve tests/ dizinlerindeki dosyaları repo köküne aynı yollarla kopyalayıp üzerine yazın.
+2. Menü için ayrıca .patch uygulamayın: değişiklik doğrudan layout.tsx ve page.tsx dosyalarına işlenmiştir.
+3. SQL KURULUMU GEREKMİYOR. Önceki v102 SQL kurulum/prova scriptlerini tekrar çalıştırmayın. sql/V102-RC2-SALT-OKUNUR-KONTROL.sql isteğe bağlı SELECT denetimidir. Hiçbir kayıt silmez, yazmaz veya güncellemez.
+4. Commit yapın, Vercel Production build tamamlanana kadar bekleyin. Ayarlar/Sistem ve yan menü v102-rc2 olmalıdır.
+5. V102-RC2-TEST-PROMPT.txt ile canlı denetimi yapın. Önce RC1 kayıtlarını koruyun: mevcut katalog 964, 1 teklif ve 2 tedarikçi fiyatı. Yeni işletme kaydı oluşturmayın.
+6. Build başarısızsa önce logu kaydedin; SQL veya gerçek kayıtlarla oynamayın. Geri dönüş gerekirse yalnız bu commit'i geri alın.
+
+Değişiklikler:
+- Doğrulanmış aktif yönetici için yan menüde Teknik Servis sonrasında teklif bağlantısı; ana sayfada ayrı kısayol. Kısayol rol RPC'siyle doğrulanır ve oturum/görünürlükte yenilenir.
+- Teklif geçmişinde kaydedilmiş işçilik, alış, kâr, garanti, satış eki, yuvarlama ve teklif tutarı. Müşteri görünümünde gizlenir; mesaj/PDF müşteri metni kullanır.
+- Ana katalog için ayrı JSON şablonu. Mevcut bir katalog satırını örnek alır, kaynak tarihini korur; onaysız aktarım yapılmaz. Excel tedarikçi şablonu korunur.
+- Fiyat motoru, finans, servis, stok ve SQL/RLS değiştirilmedi.
+
+Yerel doğrulama: 7 fiyat testi + 4 import testi başarılı. Güncel layout, ana sayfa ve teklif kodu GitHub'daki kaynakla değişiklik öncesinde karşılaştırıldı. Tam Next.js build, canlı PDF, mobil boyutlar, gerçek rol güvenliği ve Vercel uyarıları bu ortamda doğrulanmadı. Vercel loglarını inceleyin. Önceki RC1 güvenlik açık testleri devam ediyor; FINAL değildir.

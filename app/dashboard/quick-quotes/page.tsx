@@ -6,7 +6,7 @@ import { Calculator, Plus, Trash2, Copy, Printer, Save, Search, Settings, Histor
 import { supabase,fetchAllRows } from "@/lib/supabase"
 import { useExchangeRates } from "@/hooks/useExchangeRates"
 import { calculateLine,customerMessage,decimal,fold,money,sumLines } from "@/lib/quickQuote102"
-import { parseCatalog,parseOffers } from "@/lib/quickQuoteImport102"
+import { catalogTemplate,parseCatalog,parseOffers } from "@/lib/quickQuoteImport102"
 import type { CatalogPart,PricingRule,PricingSettings,SupplierQuote,QuoteLine } from "@/lib/quickQuote102"
 
 type SavedQuote={id:string;created_at:string;customer:string;device:string;rate:number;rate_source:string;lines:QuoteLine[];total:number;status:'pending'|'accepted'|'rejected'}
@@ -156,6 +156,17 @@ export default function QuickQuotesPage(){
   if(result.error)throw result.error
   setImportPreview(null);await readData();setNotice(preview.rows.length+" fiyat kaydı aktarıldı. İşletme stok ve kasa kayıtları etkilenmedi.")
  })}
+ function downloadCatalogTemplate(){
+  try {
+   const example=catalog.find(p=>rules.some(r=>r.service===p.service))
+   if(!example)throw Error("Şablon için geçerli katalog satırı bulunamadı.")
+   const blob=new Blob([JSON.stringify(catalogTemplate(example),null,2)+"\n"],{type:"application/json;charset=utf-8"})
+   const url=URL.createObjectURL(blob)
+   const a=document.createElement("a");a.href=url;a.download="Yesiltas-Katalog-Sablonu.json"
+   document.body.appendChild(a);a.click();a.remove()
+   setTimeout(()=>URL.revokeObjectURL(url),1000)
+  }catch(e){setNotice(errorMessage(e))}
+ }
  async function downloadTemplate(){await action(async()=>{
   const XLSX=await import("xlsx");const book=XLSX.utils.book_new()
   const sheet=XLSX.utils.json_to_sheet([{product_id:"YTQ-1AFC50A91186",supplier:"ÖRNEK – değiştirin",usd:4.5,quoted_on:"2026-12-21",availability:"unknown"}])
@@ -221,14 +232,28 @@ export default function QuickQuotesPage(){
     <h2 className="font-semibold">Katalog ve tedarikçi fiyat aktarımı</h2>
     <Field label="Aktarılacak veri"><select className={field} disabled={busy} value={importKind} onChange={e=>{setImportPreview(null);setImportKind(e.target.value as "catalog"|"offers")}}><option value="offers">Tedarikçi fiyatları (Excel / JSON)</option><option value="catalog">Ana katalog (JSON)</option></select></Field>
     <p className="text-xs text-slate-400">Aynı kodlu katalog kaydı veya aynı ürün/tedarikçi ikilisi güncellenir. Eksik satırlar silinmez. İşletme stok ve finans tablolarına kayıt yapılmaz.</p>
-    <button className={btn} disabled={busy} onClick={()=>void downloadTemplate()}>Tedarikçi Excel şablonunu indir</button>
+    <div className="flex flex-wrap gap-2">
+     <button className={btn} disabled={busy} onClick={()=>void downloadTemplate()}>Tedarikçi Excel şablonunu indir</button>
+     <button className={btn} disabled={busy||!catalog.length} onClick={downloadCatalogTemplate}>Ana katalog JSON şablonunu indir</button>
+    </div>
+    <p className="text-xs text-slate-400">JSON şablonu mevcut katalogdan bir örnek satır içerir. Kaynak tarihini ve ilgili alanları düzenleyin. Aynı kodun onaylı aktarımı mevcut fiyatı günceller; yalnız indirme veya önizleme kayıt değiştirmez.</p>
     <input className={field} type="file" accept={importKind==="offers"?".xlsx,.json":".json"} disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)void prepareImport(file)}}/>
     {importPreview&&<div className="rounded-md border border-amber-600 p-3 space-y-2"><p>{importPreview.rows.length} geçerli kayıt. Henüz aktarılmadı.</p><ul className="text-xs break-words">{importPreview.rows.slice(0,3).map((row,i)=><li key={i}>{"product_id" in row?row.product_id+" • "+row.supplier+" • "+row.usd+" USD":row.id+" • "+row.product}</li>)}</ul><div className="flex flex-wrap gap-2"><button className={primary} disabled={busy} onClick={()=>void commitImport()}>Aktarımı onayla</button><button className={btn} disabled={busy} onClick={()=>setImportPreview(null)}>Vazgeç</button></div></div>}
    </section>
   </div>}
   {tab==="history"&&<section className={panel}><h2 className="flex gap-2 font-semibold"><History size={18}/>Teklif geçmişi (son 200 kayıt)</h2>{!history.length&&<p className="text-sm text-slate-400">Henüz kayıt yok.</p>}
    {history.map(q=><button key={q.id} className="block w-full rounded-lg border border-slate-700 p-3 text-left hover:bg-slate-800" onClick={()=>setSelectedHistory(q)}><div className="flex flex-wrap gap-2 justify-between"><strong>{q.device}</strong><span className="text-emerald-400">{money(q.total)}</span></div><p className="break-words text-xs text-slate-400">{q.customer||"İsimsiz müşteri"} • {new Date(q.created_at).toLocaleString("tr-TR")} • {statusLabel[q.status]}</p></button>)}
-   {selectedHistory&&<div className="rounded-lg border border-emerald-700 p-3 space-y-3"><div className="flex justify-between"><strong>Kaydedilmiş teklif</strong><button className={btn} onClick={()=>setSelectedHistory(null)}>Kapat</button></div><pre className="whitespace-pre-wrap break-words text-sm">{customerMessage(selectedHistory.device,selectedHistory.lines,selectedHistory.customer)}</pre><p className="text-xs text-slate-400">Kur: {selectedHistory.rate} • {selectedHistory.rate_source}</p><div className="flex flex-wrap gap-2">{(["pending","accepted","rejected"] as const).map(s=><button key={s} className={selectedHistory.status===s?primary:btn} disabled={busy||selectedHistory.status===s} onClick={()=>void setStatus(selectedHistory,s)}>{statusLabel[s]}</button>)}</div><div className="flex flex-wrap gap-2"><button className={btn} onClick={()=>void copy(customerMessage(selectedHistory.device,selectedHistory.lines,selectedHistory.customer))}>Mesajı kopyala</button><button className={btn} onClick={()=>output(customerMessage(selectedHistory.device,selectedHistory.lines,selectedHistory.customer))}>Yazdır / PDF</button>{selectedHistory.status==="accepted"&&<Link className={btn} href="/dashboard/repairs">Teknik servisi aç (manuel kayıt)</Link>}</div></div>}
+   {selectedHistory&&<div className="rounded-lg border border-emerald-700 p-3 space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong>Kaydedilmiş teklif</strong><div className="flex flex-wrap gap-2"><button className={btn} onClick={()=>setCustomerView(v=>!v)}><Eye size={16}/>{customerView?"Maliyeti göster":"Müşteri görünümü"}</button><button className={btn} onClick={()=>setSelectedHistory(null)}>Kapat</button></div></div><pre className="whitespace-pre-wrap break-words text-sm [overflow-wrap:anywhere]">{customerMessage(selectedHistory.device,selectedHistory.lines,selectedHistory.customer)}</pre>{!customerView&&<div className="space-y-2">
+    <p className="text-xs text-slate-400 break-words">Kur: {selectedHistory.rate} • {selectedHistory.rate_source}</p>
+    <h3 className="text-sm font-semibold">Teklif anındaki kayıtlı maliyetler</h3>
+    {selectedHistory.lines.map(l=><div key={l.product_id} className="min-w-0 rounded-md border border-slate-700 p-3 space-y-2">
+     <p className="text-sm font-medium break-words">{l.service} – {l.quality}</p>
+     <p className="text-xs text-slate-400 break-words">{l.supplier} • {l.quoted_on} • {l.usd} USD</p>
+     <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs break-words">
+      {([["Alış maliyeti",l.cost],["İşçilik",l.labor],["Kâr ekleme",l.profit],["Garanti payı",l.warranty],["Satış eki",l.saleExtra],["Yuvarlama",l.rounding],["Teklif tutarı",l.total]] as const).map(([label,value])=><div key={label}><dt className="text-slate-400">{label}</dt><dd className="font-medium">{typeof value==="number"&&Number.isFinite(value)?money(value):"Kayıtlı değil"}</dd></div>)}
+     </dl>
+    </div>)}
+   </div>}<div className="flex flex-wrap gap-2">{(["pending","accepted","rejected"] as const).map(s=><button key={s} className={selectedHistory.status===s?primary:btn} disabled={busy||selectedHistory.status===s} onClick={()=>void setStatus(selectedHistory,s)}>{statusLabel[s]}</button>)}</div><div className="flex flex-wrap gap-2"><button className={btn} onClick={()=>void copy(customerMessage(selectedHistory.device,selectedHistory.lines,selectedHistory.customer))}>Mesajı kopyala</button><button className={btn} onClick={()=>output(customerMessage(selectedHistory.device,selectedHistory.lines,selectedHistory.customer))}>Yazdır / PDF</button>{selectedHistory.status==="accepted"&&<Link className={btn} href="/dashboard/repairs">Teknik servisi aç (manuel kayıt)</Link>}</div></div>}
   </section>}
  </div>
 }
