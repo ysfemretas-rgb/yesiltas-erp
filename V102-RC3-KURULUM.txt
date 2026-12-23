@@ -1,0 +1,10 @@
+YEŞİLTAŞ ERP v102-rc3 — 23.12.2026
+Dayanak: önceki RC2 paketinin gerçek kaynakları ve canlı RC2 denetimi.
+Bu ZIP yalnız değişen dosyaları içerir.
+1. GitHub mevcut durumunu yedekleyin. app/, lib/, public/ ve tests/ içindeki dosyaları aynı yollarına kopyalayın. Diğer modül dosyalarını silmeyin.
+2. TEST-DOSYALARI/ yalnız test amaçlıdır, GitHub'a yüklemeyin. SQL klasörü yalnız kontrol amaçlıdır, hiçbir SQL kurulumu gerekmez.
+3. Commit v102-rc3, Vercel build tamamlanınca Sistem sürümünü doğrulayın.
+4. Aktif test promptunu çalıştırın; hiçbir gerçek kayıt, ayar, katalog, teklif veya tedarikçi fiyatı değiştirilmesin.
+5. Gerekirse sql/ içindeki üç kısa SELECT'i ayrı ayrı Supabase SQL Editor'da çalıştırın. Sonuçlar politika ve kısıt varlığını gösterir; gerçek rol/RPC, eşzamanlılık veya sunucu reddi testi yerine geçmez.
+Değişiklik: Genel fiyat ve işçilik/kâr ayarlarının her alanı, sayısal format, aralık ve ondalık sınırı için doğrulanır. Geçersiz alan hatası görünür, kaydetme pasiftir ve fonksiyon DB isteği öncesinde yeniden doğrular. Form geçerli hâle dönünce kaydetme açılır. Mevcut fiyat motoru/SQL/RLS/işletme modülleri değişmedi.
+Test: Önceki 11 birim test + 6 yeni birim test geçti. Test dosyaları yerel olarak üretildi; gerçek tarayıcı importu, PDF, Vercel build ve canlı rol testleri yapılmadı. FINAL değildir.

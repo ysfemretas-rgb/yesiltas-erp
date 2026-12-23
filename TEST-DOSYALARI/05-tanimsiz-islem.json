@@ -1,0 +1,18 @@
+{
+  "source": {
+    "date": "2026-12-21"
+  },
+  "products": [
+    {
+      "id": "YTQ-3515195483A6",
+      "brand": "Apple",
+      "model": "iPhone 6S",
+      "category": "Batarya",
+      "service": "TEST_V102_RC3_TANIMSIZ",
+      "quality": "Belirtilmemiş",
+      "product": "APPLE IPHONE 6S BATARYA",
+      "reference_min_usd": 5,
+      "reference_max_usd": 5
+    }
+  ]
+}

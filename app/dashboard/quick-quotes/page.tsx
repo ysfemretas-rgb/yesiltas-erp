@@ -6,6 +6,7 @@ import { Calculator, Plus, Trash2, Copy, Printer, Save, Search, Settings, Histor
 import { supabase,fetchAllRows } from "@/lib/supabase"
 import { useExchangeRates } from "@/hooks/useExchangeRates"
 import { calculateLine,customerMessage,decimal,fold,money,sumLines } from "@/lib/quickQuote102"
+import { settingsFields,ruleFields,validatePricingFields } from "@/lib/quickQuoteSettings102"
 import { catalogTemplate,parseCatalog,parseOffers } from "@/lib/quickQuoteImport102"
 import type { CatalogPart,PricingRule,PricingSettings,SupplierQuote,QuoteLine } from "@/lib/quickQuote102"
 
@@ -18,6 +19,9 @@ const statusLabel={pending:"Bekliyor",accepted:"Kabul edildi",rejected:"Reddedil
 function errorMessage(e:unknown){return e instanceof Error?e.message:typeof e==="object"&&e!==null&&"message" in e?String(e.message):"İşlem başarısız."}
 function Field({label,children}:{label:string;children:ReactNode}){return <label className="block min-w-0 space-y-1"><span className="text-xs text-slate-300">{label}</span>{children}</label>}
 function Input({value,onChange,placeholder="",maxLength=150}:{value:string;onChange:(v:string)=>void;placeholder?:string;maxLength?:number}){return <input className={field} value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} maxLength={maxLength}/>}
+function PricingInput({label,value,onChange,error,disabled}:{label:string;value:string;onChange:(v:string)=>void;error:string;disabled:boolean}){
+ return <Field label={label}><input type="text" inputMode="decimal" className={field+(error?" border-red-500":"")} value={value} disabled={disabled} onChange={e=>onChange(e.target.value)} aria-invalid={!!error} maxLength={32}/>{error&&<span className="block text-xs text-red-300 break-words" role="alert">{error}</span>}</Field>
+}
 function printMessage(message:string){
  const w=window.open("","_blank","width=700,height=850")
  if(!w)throw Error("Yazdırma penceresi engellendi.")
@@ -101,6 +105,9 @@ export default function QuickQuotesPage(){
  return {line:calculateLine(part,rule,settings,rateInfo.value,override===undefined?picked:undefined,override),error:""}
  }catch(e){return {line:null,error:errorMessage(e)}}
  },[part,settings,rules,rateInfo,manual,picked])
+ const settingValidation=validatePricingFields(settingInputs,settingsFields)
+ const ruleValidation=validatePricingFields(ruleInputs,ruleFields)
+ const selectedRule=rules.find(r=>r.service===ruleService)
  const total=sumLines(lines)
  const msg=customerMessage(device,lines,customer)
  function resetPart(){setPartId("");setSupplier("");setManual("")}
@@ -126,12 +133,16 @@ export default function QuickQuotesPage(){
   await readData();setSupplier(name);setNotice("Tedarikçi fiyatı kaydedildi.")
  })}
  async function saveRule(){await action(async()=>{
-  const [labor,profit_pct,warranty_pct]=ruleInputs.map((v,i)=>decimal(v,0,[1000000,1000,100][i]))
+  const validated=validatePricingFields(ruleInputs,ruleFields)
+  if(access!=="ok"||!selectedRule||!validated.ok)throw Error("Geçersiz işlem ayarı; alanları kontrol edin.")
+  const [labor,profit_pct,warranty_pct]=validated.values
   const {error}=await supabase.from("qq102_rates").update({labor,profit_pct,warranty_pct}).eq("service",ruleService);if(error)throw error
   await readData();setNotice("İşçilik ve kâr kuralı güncellendi.")
  })}
  async function saveSettings(){await action(async()=>{
-  const [markup_usd,extra_pct,fixed_try,sale_extra_pct,round_try]=settingInputs.map((v,i)=>decimal(v,i===4?.01:0,[100000,1000,1000000,1000,100000][i],i===0?4:2))
+  const validated=validatePricingFields(settingInputs,settingsFields)
+  if(access!=="ok"||!settings||!validated.ok)throw Error("Geçersiz fiyat ayarı; alanları kontrol edin.")
+  const [markup_usd,extra_pct,fixed_try,sale_extra_pct,round_try]=validated.values
   const {error}=await supabase.from("qq102_settings").update({markup_usd,extra_pct,fixed_try,sale_extra_pct,round_try}).eq("id",1);if(error)throw error
   await readData();setNotice("Fiyat ayarları güncellendi.")
  })}
@@ -226,8 +237,8 @@ export default function QuickQuotesPage(){
    </div>
   </>}
   {tab==="settings"&&<div className="grid gap-4 lg:grid-cols-2">
-   <section className={panel}><h2 className="font-semibold flex gap-2"><Settings size={18}/>Genel fiyatlandırma</h2>{["PDF fiyatına USD farkı","Ek alış gideri (%)","Sabit gider (TL / parça)","Satışa ek oran (%)","Yukarı yuvarlama (TL / işlem)"].map((label,i)=><Field key={label} label={label}><Input value={settingInputs[i]||""} onChange={v=>setSettingInputs(a=>a.map((x,j)=>j===i?v:x))}/></Field>)}<button className={primary} disabled={busy} onClick={()=>void saveSettings()}>Ayarları kaydet</button><p className="text-xs text-slate-400">Kesin tedarikçi fiyatında PDF farkı uygulanmaz. Vergi oranı otomatik varsayılmaz. Ayar değişikliği mevcut teklif satırlarını veya kayıtlı geçmişi değiştirmez.</p></section>
-   <section className={panel}><h2 className="font-semibold">İşleme göre işçilik ve kâr</h2><Field label="İşlem"><select className={field} value={ruleService} onChange={e=>{setRuleService(e.target.value);const r=rules.find(x=>x.service===e.target.value);setRuleInputs(r?[r.labor,r.profit_pct,r.warranty_pct].map(String):[])}}><option value="">İşlem seçin</option>{rules.map(r=><option key={r.service}>{r.service}</option>)}</select></Field>{ruleService&&["İşçilik (TL)","Alış maliyetine kâr ekleme (%)","Garanti rezervi (%)"].map((label,i)=><Field key={label} label={label}><Input value={ruleInputs[i]||""} onChange={v=>setRuleInputs(a=>a.map((x,j)=>j===i?v:x))}/></Field>)}<button className={primary} disabled={!ruleService||busy} onClick={()=>void saveRule()}>İşlem ayarını kaydet</button></section>
+   <section className={panel}><h2 className="font-semibold flex gap-2"><Settings size={18}/>Genel fiyatlandırma</h2>{settingsFields.map((f,i)=><PricingInput key={f.label} label={f.label} value={settingInputs[i]||""} disabled={busy} error={settingValidation.errors[i]||""} onChange={v=>setSettingInputs(a=>settingsFields.map((_,j)=>j===i?v:(a[j]||"")))}/>)}<button className={primary} disabled={busy||!settings||!settingValidation.ok} onClick={()=>void saveSettings()}>Ayarları kaydet</button><p className="text-xs text-slate-400">Kesin tedarikçi fiyatında PDF farkı uygulanmaz. Vergi oranı otomatik varsayılmaz. Ayar değişikliği mevcut teklif satırlarını veya kayıtlı geçmişi değiştirmez.</p></section>
+   <section className={panel}><h2 className="font-semibold">İşleme göre işçilik ve kâr</h2><Field label="İşlem"><select className={field} value={ruleService} disabled={busy} onChange={e=>{setRuleService(e.target.value);const r=rules.find(x=>x.service===e.target.value);setRuleInputs(r?[r.labor,r.profit_pct,r.warranty_pct].map(String):[])}}><option value="">İşlem seçin</option>{rules.map(r=><option key={r.service}>{r.service}</option>)}</select></Field>{selectedRule&&ruleFields.map((f,i)=><PricingInput key={f.label} label={f.label} value={ruleInputs[i]||""} disabled={busy} error={ruleValidation.errors[i]||""} onChange={v=>setRuleInputs(a=>ruleFields.map((_,j)=>j===i?v:(a[j]||"")))}/>)}<button className={primary} disabled={!selectedRule||busy||!ruleValidation.ok} onClick={()=>void saveRule()}>İşlem ayarını kaydet</button></section>
    <section className={panel+" lg:col-span-2"}>
     <h2 className="font-semibold">Katalog ve tedarikçi fiyat aktarımı</h2>
     <Field label="Aktarılacak veri"><select className={field} disabled={busy} value={importKind} onChange={e=>{setImportPreview(null);setImportKind(e.target.value as "catalog"|"offers")}}><option value="offers">Tedarikçi fiyatları (Excel / JSON)</option><option value="catalog">Ana katalog (JSON)</option></select></Field>

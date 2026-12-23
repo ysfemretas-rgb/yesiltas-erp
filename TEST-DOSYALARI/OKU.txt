@@ -1,0 +1,4 @@
+YALNIZ ÖNİZLEME / RED TESTİ. Aktarımı onaylama.
+01 ve 06 geçerli örnekler mevcut kayıt kodlarını kullanır, kesinlikle aktarımı onaylamayın.
+02–05 ve 07–09 reddedilmeli. Her dosya sonrası önizlemeyi kapatın.
+Dosyaları GitHub'a yükleme; yalnız tarayıcı dosya seçicisinde kullan.
