@@ -1,0 +1,10 @@
+YEŞİLTAŞ ERP v103-RC2 — Yerel güvenlik ve regresyon kanıtı
+26.12.2026
+Bu arşiv bir kurulum/güncelleme değildir. GitHub veya Vercel'e yüklemeyin.
+Node.js 24 ile arşivin kökünde: node --test tests/*.ts
+42/42: 32 önceki birim testi + 9 sahte ağ/veritabanı ile cron testi + 1 müşteri yazdırma metni testi.
+route.mocked.ts gerçek RC2 route kopyasıdır; sadece iki import yolu yerel modüllere yönlendirilmiştir.
+Mock DB / fetch ile gerçek Supabase, internet veya kimlik doğrulama sistemine erişilmez; eşzamanlılık gerçek Postgres garantisini kanıtlamaz.
+PDF testi kaynak metni ve yazdırma fonksiyonunun DOM benzetimini sınar. Gerçek PDF üretimi denenmiş, Chromium çalışmadığından tamamlanamamıştır.
+Kaynakların otomatik erişim izinleri, gerçek tarama, gerçek rol/RLS oturumları, PDF dosyası, yedek ve restore açık kalmıştır.
+Üretim sistemi değiştirilmemiştir.

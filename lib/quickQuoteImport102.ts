@@ -1,5 +1,5 @@
-import {decimal} from "./quickQuote102"
-import type {CatalogPart,SupplierQuote} from "./quickQuote102"
+import {decimal} from "./quickQuote102.ts"
+import type {CatalogPart,SupplierQuote} from "./quickQuote102.ts"
 function str(v:unknown,max:number){if(typeof v!=="string"||!v.trim()||v.trim().length>max)throw Error("Geçersiz metin alanı.");return v.trim()}
 function date(v:unknown){const s=str(v,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(s)||!Number.isFinite(Date.parse(s))||new Date(s).toISOString().slice(0,10)!==s)throw Error("Tarih YYYY-AA-GG biçiminde olmalı.");return s}
 function amount(v:unknown){return decimal(String(v),.0001,100000,4)}

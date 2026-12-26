@@ -1,4 +1,4 @@
-import {decimal} from "./quickQuote102"
+import {decimal} from "./quickQuote102.ts"
 
 type NumericField = {label:string;min:number;max:number;digits:number}
 export const settingsFields:readonly NumericField[] = [
