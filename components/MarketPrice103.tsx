@@ -1,5 +1,6 @@
 "use client"
 import {useEffect,useRef,useState} from "react"
+import MarketSourceCandidates103 from "@/components/MarketSourceCandidates103"
 import {supabase} from "@/lib/supabase"
 import {money} from "@/lib/quickQuote102"
 import type {CatalogPart} from "@/lib/quickQuote102"
@@ -13,6 +14,7 @@ const safeLink=(s:string)=>{try{return safeSourceUrl(s)}catch{return ""}}
 export default function MarketPrice103({part,base,step,onApply,onReset,selected,busy:parentBusy}:{part:CatalogPart;base:number|null;step:number;onApply:(s:MarketSelection)=>void;onReset:()=>void;selected:MarketSelection|null;busy:boolean}){
  const [rows,setRows]=useState<MarketRow[]>([])
  const [scope,setScope]=useState<MarketScope>(selected?.scope??"ankara")
+ const [manualOpen,setManualOpen]=useState(false)
  const [name,setName]=useState("")
  const [url,setUrl]=useState("")
  const [date,setDate]=useState(todayTR)
@@ -66,7 +68,7 @@ export default function MarketPrice103({part,base,step,onApply,onReset,selected,
  const searchUrl="https://www.google.com/search?q="+encodeURIComponent(query+(scope==="ankara"?" Ankara":" Türkiye"))
  return <section className="min-w-0 rounded-lg border border-emerald-800 p-3 space-y-3">
   <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Piyasa fiyat analizi</h3><a className={btn} href={searchUrl} target="_blank" rel="noopener noreferrer">Piyasada ara ↗</a></div>
-  <p className="text-xs text-slate-400 break-words">{part.brand} {part.model} • {part.service} • {part.quality}. Kaynakları sen teyit edersin; otomatik web taraması yapılmaz.</p>
+  <p className="text-xs text-slate-400 break-words">{part.brand} {part.model} • {part.service} • {part.quality}. Otomatik kaynak adayları yalnız yönetici teyidinden sonra gözleme dönüşür.</p>
   <label className="block text-xs space-y-1">Karşılaştırma bölgesi<select className={field} value={scope} disabled={disabled} onChange={e=>{setScope(e.target.value as MarketScope);onReset()}}><option value="ankara">Ankara</option><option value="all">Tüm kayıtlı bölgeler (Türkiye örneklemi)</option></select></label>
   {!loaded?<div className="flex flex-wrap gap-2 items-center text-sm text-amber-300">Piyasa verisi henüz doğrulanmadı.<button className={btn} disabled={disabled} onClick={()=>void load()}>Yenile</button></div>:<>
    <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
@@ -81,7 +83,8 @@ export default function MarketPrice103({part,base,step,onApply,onReset,selected,
    {selected&&<div className="text-xs text-emerald-300 flex flex-wrap items-center gap-2">{strategyLabels[selected.strategy]} önerisi taslağa uygulandı.<button className={btn} onClick={onReset}>Hesaplanan fiyata dön</button></div>}
   </>}
   {notice&&<p role="status" className="text-sm break-words">{notice}</p>}
-  <details className="border border-slate-700 rounded-md p-2">
+  <MarketSourceCandidates103 part={part} disabled={disabled} onDraft={r=>{setName(r.source_name);setUrl(r.source_url);setDate(r.observed_on);setPrice(String(r.price_try));setKind(r.kind==="authorized"?"authorized":"repair");setRegion("other");setMatched(false);setTax(false);setNotice("Kaynak gözlem formuna alındı; kaydedilmedi. Cihaz, parça kalitesi, işçilik ve vergi durumunu teyit edin.");setManualOpen(true)}}/>
+  <details open={manualOpen} onToggle={e=>setManualOpen(e.currentTarget.open)} className="border border-slate-700 rounded-md p-2">
    <summary className="cursor-pointer text-sm">Piyasa fiyatı kaydet</summary>
    <div className="mt-3 grid gap-2 sm:grid-cols-2">
     <label className="text-xs min-w-0">Servis / kaynak adı<input className={field} value={name} onChange={e=>setName(e.target.value)} maxLength={120}/></label>
