@@ -12,6 +12,8 @@ import { Input } from "@/components/ui/input"
 import { useExchangeRates } from "@/hooks/useExchangeRates"
 import { pullCompanySettings } from "@/lib/companySettings"
 import { supabase } from "@/lib/supabase"
+import { isOwnerProfile } from "@/lib/ownerAccess103"
+import { OwnerAccessContext } from "@/hooks/useOwnerAccess103"
 import { NotificationBell } from "@/components/NotificationBell"
 import { GlobalSearch } from "@/components/GlobalSearch"
 
@@ -118,43 +120,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   // Firma ayarlarını (IBAN, iskonto limiti...) sunucudan alıp bu cihaza yansıt
   useEffect(() => {
+    if (!verifiedManager) return
     pullCompanySettings()
     // Çevrimdışı sayfa ve hızlı açılış için servis çalışanını kaydet (hata verirse sessizce geç)
     if (typeof navigator !== "undefined" && "serviceWorker" in navigator && window.location.protocol === "https:") {
       navigator.serviceWorker.register("/sw.js").catch((e) => console.error("Servis çalışanı kaydedilemedi:", e))
     }
-  }, [])
+  }, [verifiedManager])
 
   useEffect(() => {
     if (typeof window === "undefined") return
-
-    ;(async () => {
-      try {
-        // Gerçek oturum kontrolü: sadece localStorage'a değil, Supabase
-        // Auth'un kendi (sunucu tarafından doğrulanan) session'ına bakılır.
-        const { data: { session } } = await supabase.auth.getSession()
-        if (!session) {
-          localStorage.removeItem("yt_user")
-          // Karekodla gelen kullanıcı girişten sonra aynı kayda dönsün
-          const back = window.location.pathname + window.location.search
-          window.location.href = back && back !== "/dashboard" ? `/login?redirect=${encodeURIComponent(back)}` : "/login"
-          return
-        }
-
-        const userData = localStorage.getItem("yt_user")
-        if (!userData) {
-          window.location.href = "/login"
-          return
-        }
-        const parsed = JSON.parse(userData)
-        setCurrentUser(parsed)
-      } catch (err) {
-        console.error("Auth error:", err)
-        window.location.href = "/login"
-      } finally {
-        setCheckingAuth(false)
-      }
-    })()
 
     try {
       const savedTheme = localStorage.getItem("yt_theme")
@@ -170,74 +145,102 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
   }, [])
 
-  // Oturum süresi dolarsa (ya da başka bir sekmeden çıkış yapılırsa) otomatik
-  // olarak giriş sayfasına yönlendir — aksi halde kullanıcı anlaşılmaz
-  // hatalarla karşılaşabiliyordu.
+  // Owner-only dashboard. No localStorage role fallback; a failed check hides children.
   useEffect(() => {
-    const { data: listener } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_OUT") {
-        setVerifiedManager(false)
-        localStorage.removeItem("yt_user")
-        window.location.href = "/login"
-      }
-    })
-    return () => listener.subscription.unsubscribe()
-  }, [])
-
-  // Bir yönetici, personelin rolünü/yetkilerini değiştirirse, bu değişikliğin
-  // o kullanıcının ekranına çıkış yapmasını beklemeden birkaç dakika içinde
-  // yansıması için profilini periyodik olarak tazeler.
-  useEffect(() => {
+    let disposed = false
+    let generation = 0
+    let identity: string | null | undefined
+    let deferred: ReturnType<typeof setTimeout> | undefined
+    const rejectLogin = () => {
+      if (disposed) return
+      setVerifiedManager(false)
+      localStorage.removeItem("yt_user")
+      const back = window.location.pathname + window.location.search
+      window.location.href = back && back !== "/dashboard" ? `/login?redirect=${encodeURIComponent(back)}` : "/login"
+    }
     const refreshProfile = async () => {
+      const seq = ++generation
+      const current = () => !disposed && seq === generation
+      let timer: ReturnType<typeof setTimeout> | undefined
       try {
-        const { data: { session } } = await supabase.auth.getSession()
-        if (!session) {
+        const check = async () => {
+          const { data: { session }, error: sessionError } = await supabase.auth.getSession()
+          if (sessionError) throw sessionError
+          if (!current()) return { kind: "missing" as const }
+          identity = session?.user.id ?? null
+          if (!session) return { kind: "missing" as const }
+          const [profileResult, managerResult] = await Promise.all([
+            supabase.from("profiles")
+              .select("username, full_name, role, permissions, is_active")
+              .eq("id", session.user.id).single(),
+            supabase.rpc("v101_active_manager"),
+          ])
+          if (profileResult.error || managerResult.error) throw Error("Yönetici doğrulanamadı.")
+          const profile = profileResult.data
+          if (!profile || !isOwnerProfile(profile) || managerResult.data !== true) return { kind: "denied" as const }
+          return { kind: "ok" as const, profile }
+        }
+        const result = await Promise.race([
+          check(),
+          new Promise<never>((_, reject) => { timer = setTimeout(() => reject(Error("Oturum kontrolü zaman aşımı.")), 12000) }),
+        ])
+        if (!current()) return
+        if (result.kind !== "ok") {
           setVerifiedManager(false)
+          if (result.kind === "denied") await supabase.auth.signOut()
+          if (current()) rejectLogin()
           return
         }
-        const { data: profile, error: profileError } = await supabase
-          .from("profiles")
-          .select("username, full_name, role, permissions, is_active")
-          .eq("id", session.user.id)
-          .single()
-        if (profileError || !profile) {
-          setVerifiedManager(false)
-          return
-        }
-        setVerifiedManager(profile.is_active === true && profile.role === "Yönetici")
-        if (!profile.is_active) {
-          await supabase.auth.signOut()
-          localStorage.removeItem("yt_user")
-          window.location.href = "/login"
-          return
-        }
-        const existingRaw = localStorage.getItem("yt_user")
-        const existing = existingRaw ? JSON.parse(existingRaw) : {}
+        const profile = result.profile
         const updated = {
-          ...existing,
           username: profile.username,
           name: profile.full_name,
           role: profile.role,
-          permissions: profile.permissions,
+          permissions: profile.permissions || [],
         }
         localStorage.setItem("yt_user", JSON.stringify(updated))
         setCurrentUser(updated)
+        setVerifiedManager(true)
       } catch (e) {
-        setVerifiedManager(false)
-        console.error("Profil tazeleme hatası:", e)
+        if (current()) {
+          setVerifiedManager(false)
+          setCurrentUser(null)
+          console.error("Yönetici doğrulama hatası:", e)
+        }
+      } finally {
+        if (timer !== undefined) clearTimeout(timer)
+        if (current()) setCheckingAuth(false)
       }
     }
-
-    // Açılışta hemen kontrol: pasife alınan kullanıcı 3 dakika beklemeden çıkarılır
-    refreshProfile()
-    const interval = setInterval(refreshProfile, 3 * 60 * 1000)
-    const onVisible = () => {
-      if (document.visibilityState === "visible") refreshProfile()
-    }
-    document.addEventListener("visibilitychange", onVisible)
+    // Dashboard mount verifies once. Page navigation, focus and same-user
+    // token refresh never trigger a fresh profile/RPC query.
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (disposed) return
+      const next = session?.user.id ?? null
+      if (event === "SIGNED_OUT") {
+        generation++
+        identity = null
+        if (deferred !== undefined) clearTimeout(deferred)
+        rejectLogin()
+        return
+      }
+      if (identity !== undefined && next !== identity) {
+        generation++
+        identity = next
+        setVerifiedManager(false)
+        setCurrentUser(null)
+        setCheckingAuth(true)
+        if (deferred !== undefined) clearTimeout(deferred)
+        // Never call Supabase APIs inside its auth callback.
+        deferred = setTimeout(() => { if (!disposed) void refreshProfile() }, 0)
+      }
+    })
+    void refreshProfile()
     return () => {
-      clearInterval(interval)
-      document.removeEventListener("visibilitychange", onVisible)
+      disposed = true
+      generation++
+      if (deferred !== undefined) clearTimeout(deferred)
+      listener.subscription.unsubscribe()
     }
   }, [])
 
@@ -285,7 +288,18 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     )
   }
 
+  if (!verifiedManager) {
+    return (
+      <div className="flex h-screen flex-col items-center justify-center gap-3 bg-slate-950 p-4 text-white text-center">
+        <p>Yönetici oturumu doğrulanamadı.</p>
+        <Button onClick={() => window.location.reload()}>Tekrar dene</Button>
+        <Button variant="outline" onClick={handleLogout}>Girişe dön</Button>
+      </div>
+    )
+  }
+
   return (
+    <OwnerAccessContext.Provider value={verifiedManager}>
     <div className={darkMode ? "dark" : ""}>
       {!isOnline && (
         <div className="fixed top-0 left-0 right-0 z-[100] bg-red-600 text-white text-sm text-center py-1.5">
@@ -353,7 +367,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
           <nav className="flex-1 overflow-y-auto py-2">
             {menuItems.map((item) => {
-              if (item.href === "/dashboard/quick-quotes" && !verifiedManager) return null
               const isActive = pathname === item.href
               const Icon = item.icon
 
@@ -504,5 +517,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </main>
       </div>
     </div>
+    </OwnerAccessContext.Provider>
   )
 }

@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Monitor, Eye, EyeOff, Lock, User, CheckCircle2, XCircle, Loader2 } from "lucide-react"
 import { supabase } from "@/lib/supabase"
+import { isOwnerProfile } from "@/lib/ownerAccess103"
 
 // Kullanıcılar artık kod içinde değil, Supabase Auth'ta saklanıyor.
 // Kurulum talimatı için: supabase-auth-migration.sql dosyasına bakın.
@@ -85,8 +86,16 @@ export default function LoginForm() {
         return
       }
 
-      if (!profile.is_active) {
-        setError("Bu hesap devre dışı bırakılmış.")
+      if (!isOwnerProfile(profile)) {
+        setError("Bu ERP yalnız yönetici hesabına açıktır.")
+        await supabase.auth.signOut()
+        setLoading(false)
+        return
+      }
+
+      const { data: ownerAllowed, error: ownerError } = await supabase.rpc("v101_active_manager")
+      if (ownerError || ownerAllowed !== true) {
+        setError("Yönetici oturumu doğrulanamadı.")
         await supabase.auth.signOut()
         setLoading(false)
         return

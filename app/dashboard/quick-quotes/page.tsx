@@ -72,12 +72,8 @@ export default function QuickQuotesPage(){
  const lock=useRef(false)
  const alive=useRef(true)
  const generation=useRef(0)
- const sessionOwner=useRef<string|null>(null)
  async function readData(){
   const tick=++generation.current
-  const {data:allowed,error}=await supabase.rpc("v101_active_manager")
-  if(!alive.current||tick!==generation.current)return
-  if(error||allowed!==true){setAccess('denied');setMarketChoice(null);setCatalog([]);setOffers([]);setHistory([]);setLines([]);setCustomer("");setDevice("");setFrozenRate(null);setSelectedHistory(null);setImportPreview(null);setSettings(null);setRules([]);request.current=null;return}
   try{
    const [c,r,s,o,h]=await Promise.all([
     fetchAllRows("qq102_catalog","id",true),
@@ -92,7 +88,7 @@ export default function QuickQuotesPage(){
    setSettingInputs([s.data.markup_usd,s.data.extra_pct,s.data.fixed_try,s.data.sale_extra_pct,s.data.round_try].map(String));setAccess('ok')
   }catch(e){if(alive.current&&tick===generation.current){setAccess('denied');setNotice("Modül yüklenemedi: "+errorMessage(e))}}
  }
- useEffect(()=>{alive.current=true;void readData();const {data}=supabase.auth.onAuthStateChange((event,session)=>{const id=session?.user.id??null;if(event==="INITIAL_SESSION"){sessionOwner.current=id;return}if(event==="SIGNED_OUT"||sessionOwner.current!==id||event==="USER_UPDATED"){sessionOwner.current=id;generation.current++;setMarketChoice(null);setLines([]);setFrozenRate(null);setCustomer("");setDevice("");setSelectedHistory(null);setImportPreview(null);request.current=null;setAccess('loading');setTimeout(()=>{if(alive.current)void readData()},0)}});return()=>{alive.current=false;generation.current++;data.subscription.unsubscribe()}},[])
+ useEffect(()=>{alive.current=true;void readData();return()=>{alive.current=false;generation.current++}},[])
  const models=useMemo(()=>Array.from(new Set(catalog.filter(p=>fold(p.brand+" "+p.model).includes(fold(search))).map(p=>p.brand+" "+p.model))).sort((a,b)=>a.localeCompare(b,'tr')).slice(0,100),[catalog,search])
  const parts=useMemo(()=>catalog.filter(p=>p.brand+" "+p.model===device&&(!service||p.service===service)),[catalog,device,service])
  const part=parts.find(p=>p.id===partId)
@@ -197,7 +193,7 @@ export default function QuickQuotesPage(){
  })}
  async function copy(message:string){try{await navigator.clipboard.writeText(message);setNotice("Teklif kopyalandı.")}catch{setNotice("Kopyalama yapılamadı; metni seçip kopyalayın.")}}
  function output(message:string){try{printMessage(message)}catch(e){setNotice(errorMessage(e))}}
- if(access!=="ok")return <section className={panel}><h1 className="text-xl font-bold text-white">Hızlı Fiyat Teklifi</h1><p>{access==="loading"?"Yetki ve katalog doğrulanıyor…":notice||"Yalnızca aktif yönetici erişebilir."}</p><Link href="/dashboard" className={btn}>Ana sayfaya dön</Link><button className={btn} onClick={()=>{setAccess('loading');void readData()}}>Yeniden kontrol et</button></section>
+ if(access!=="ok")return <section className={panel}><h1 className="text-xl font-bold text-white">Hızlı Fiyat Teklifi</h1><p>{access==="loading"?"Katalog yükleniyor…":notice||"Teklif modülü yüklenemedi."}</p><Link href="/dashboard" className={btn}>Ana sayfaya dön</Link><button className={btn} onClick={()=>{setAccess('loading');void readData()}}>Yeniden kontrol et</button></section>
  return <div className="min-w-0 space-y-4 text-slate-100">
   <header className="flex flex-wrap items-center justify-between gap-3"><h1 className="flex items-center gap-2 text-2xl font-bold"><Calculator className="text-emerald-400"/>Hızlı Fiyat Teklifi</h1><span className="text-xs text-slate-400">{catalog.length} katalog kaydı</span></header>
   <nav className="flex flex-wrap gap-2">{([["quote","Yeni teklif"],["history","Teklif geçmişi"],["settings","Fiyat ayarları"]] as const).map(([key,label])=><button key={key} disabled={busy} className={tab===key?primary:btn} onClick={()=>{setTab(key);setNotice("")}}>{label}</button>)}</nav>
@@ -277,3 +273,4 @@ export default function QuickQuotesPage(){
   </section>}
  </div>
 }
+
