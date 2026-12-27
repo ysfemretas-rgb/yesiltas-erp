@@ -11,6 +11,7 @@ import { createTransaction } from "@/lib/finance"
 import { InventoryItem, createInventoryItem, updateInventoryItem, adjustInventoryQuantity, findActiveImeiConflict } from "@/lib/inventory"
 import { logStockMovement } from "@/lib/stockMovements"
 import { Currency, paymentStatusOf, purchaseTotal, allocatePayment, rateFor } from "@/lib/purchaseMath"
+import { runPayment, type PaymentPayload, type Pending, type Intent } from "@/lib/supplierPaymentRc7"
 import { scaleFactorForReduction } from "@/lib/settlementMath"
 
 export interface PurchaseLine {
@@ -291,106 +292,75 @@ export async function createPurchase(input: CreatePurchaseInput): Promise<{ purc
   return { purchase, warnings }
 }
 
-// Tek bir alışa ödeme (kalan borçtan). v60: kasa gideri ve alışın paid_amount
-// güncellemesi artık tek işlemde (apply_supplier_payment, tek ayırmalı) yapılıyor —
-// önceden kasa gideri ÖNCE yazılıp alış SONRA güncelleniyordu; aradaki bağlantı
-// kesintisi borcu değişmemiş ama kasayı gider yazılmış halde bırakabiliyordu.
-export async function payPurchase(purchase: Purchase, amount: number): Promise<void> {
-  const remaining = Math.round((purchase.total - purchase.paid) * 100) / 100
-  if (!(amount > 0) || amount > remaining + 0.009) throw new Error("Tutar 0 ile kalan borç arasında olmalı.")
-  const description = `🚚 Tedarikçi ödemesi: ${purchase.partyName} (${purchase.code})`
-  const { error: rpcErr } = await supabase.rpc("apply_supplier_payment", {
-    p_supplier_name: purchase.partyName,
-    p_amount: amount,
-    p_allocations: [{ id: purchase.id, new_paid: Math.round((purchase.paid + amount) * 100) / 100 }],
-    p_leftover: 0,
-    p_description: description,
+// Tek ödeme anahtarı, sekmeler arası kilit, bağlantı kesintisinde aynı istek.
+// Güvenli RPC bulunamazsa eski, atomik olmayan yazma yoluna ASLA dönülmez.
+async function securePayment(intent: Intent, build: () => Promise<PaymentPayload>) {
+  const { data, error } = await supabase.auth.getSession()
+  const uid = data.session?.user.id
+  if (error || !uid) throw Error("Oturum doğrulanamadı.")
+  if (!navigator.locks || !globalThis.crypto?.randomUUID)
+    throw Error("Güvenli ödeme için güncel bir tarayıcı kullanın.")
+  const key = "yt-rc7-pending-payment:" + uid
+  return navigator.locks.request(key, { ifAvailable: true }, async lock => {
+    if (!lock) throw Error("Başka bir ödeme işleniyor. Sonucunu bekleyin.")
+    return runPayment({
+      read: () => {
+        const raw = localStorage.getItem(key)
+        if (!raw) return null
+        const pending = JSON.parse(raw) as Pending
+        if (!pending.id || !pending.intent?.scope || !pending.payload ||
+            pending.intent.amount !== pending.payload.p_amount)
+          throw Error("Bekleyen ödeme doğrulanamadı. Yeni ödeme başlatmayın.")
+        return pending
+      },
+      save: p => { localStorage.setItem(key, JSON.stringify(p)) },
+      clear: () => { localStorage.removeItem(key) },
+      uuid: () => crypto.randomUUID(),
+      apply: async p => await supabase.rpc("apply_supplier_payment_rc7", { p_request_id: p.id, ...p.payload }),
+      status: async id => await supabase.rpc("get_supplier_payment_status_rc7", { p_request_id: id }),
+    }, intent, build)
   })
-  if (rpcErr) {
-    const msg = String(rpcErr.message || "")
-    const missingFn = rpcErr.code === "PGRST202" || rpcErr.code === "42883" || /function .* does not exist/i.test(msg)
-    if (!missingFn) throw rpcErr
-    console.error("apply_supplier_payment bulunamadı, eski yönteme geri dönülüyor (supabase-tedarikci-odeme-atomik.sql çalıştırılmalı):", rpcErr)
-    await createTransaction({
-      type: "expense",
-      category: "Tedarikçi Ödemesi",
-      amount,
-      description,
-      date: localDateStr(),
-      customer: purchase.partyName,
-      source: "manual",
-    })
-    const { error } = await supabase.from("purchases").update({ paid_amount: Math.round((purchase.paid + amount) * 100) / 100 }).eq("id", purchase.id)
-    if (error) throw error
-  }
-  logActivity("Tedarikçiler", "updated", `${purchase.partyName} — ${purchase.code} için ${amount.toLocaleString("tr-TR")} TL ödendi`)
 }
 
-// Tedarikçiye genel ödeme: önce en eski ödenmemiş alışlara dağıtılır, artan tutar genel ödeme olarak
-// (eski sistemdeki ürün borçlarından düşer) kaydedilir. Kasaya tek bir gider yazılır.
-export async function paySupplierDebt(supplierName: string, amount: number): Promise<{ allocated: number; leftover: number }> {
-  if (!(amount > 0)) throw new Error("Geçerli bir tutar girin.")
-  const { data, error } = await supabase
-    .from("purchases")
-    .select("*")
-    .eq("kind", "supplier")
-    .eq("party_name", supplierName)
-    .order("purchase_date", { ascending: true })
-    .order("created_at", { ascending: true })
-  if (error) throw error
-  type OpenRow = { p: Purchase; remaining: number }
-  const open: OpenRow[] = ((data || []) as any[])
-    .map((r: any): Purchase => fromRow(r))
-    .map((p: Purchase): OpenRow => ({ p, remaining: Math.round((p.total - p.paid) * 100) / 100 }))
-    .filter((x: OpenRow) => x.remaining > 0.009)
-  const { allocations, leftover } = allocatePayment(open.map((x: OpenRow) => ({ id: x.p.id, remaining: x.remaining })), amount)
-
-  const codes: string[] = []
-  const rpcAllocations: { id: string; new_paid: number }[] = []
-  for (const a of allocations) {
-    const target = open.find((x: OpenRow) => x.p.id === a.id)!.p
-    rpcAllocations.push({ id: a.id, new_paid: Math.round((target.paid + a.amount) * 100) / 100 })
-    codes.push(target.code)
-  }
-  const description = `🚚 Tedarikçi ödemesi: ${supplierName}${codes.length ? ` (${codes.join(", ")})` : ""}`
-
-  // v60: alışların güncellenmesi, genel ödeme kaydı ve kasa gideri artık TEK bir
-  // veritabanı işleminde (apply_supplier_payment) yapılıyor — biri başarısız olursa
-  // hiçbiri kaydedilmez (bkz. supabase-tedarikci-odeme-atomik.sql, DUZELTMELER.md > v60).
-  const { error: rpcErr } = await supabase.rpc("apply_supplier_payment", {
-    p_supplier_name: supplierName,
-    p_amount: amount,
-    p_allocations: rpcAllocations,
-    p_leftover: leftover,
-    p_description: description,
+export async function payPurchase(purchase: Purchase, amount: number): Promise<void> {
+  const result = await securePayment({ scope: "purchase:" + purchase.id, amount }, async () => {
+    const remaining = Math.round((purchase.total - purchase.paid) * 100) / 100
+    if (amount > remaining + 0.009) throw Error("Tutar 0 ile kalan borç arasında olmalı.")
+    return {
+      p_supplier_name: purchase.partyName,
+      p_amount: amount,
+      p_allocations: [{ id: purchase.id, new_paid: Math.round((purchase.paid + amount) * 100) / 100 }],
+      p_leftover: 0,
+      p_description: `🚚 Tedarikçi ödemesi: ${purchase.partyName} (${purchase.code})`,
+    }
   })
-  if (rpcErr) {
-    const msg = String(rpcErr.message || "")
-    const missingFn = rpcErr.code === "PGRST202" || rpcErr.code === "42883" || /function .* does not exist/i.test(msg)
-    if (!missingFn) throw rpcErr
-    // SQL migration'ı henüz çalıştırılmamış: eski (atomik olmayan) yola geri düş,
-    // uygulama çalışmayı sürdürsün. Çalıştırılması DUZELTMELER.md > v60'ta açıklanıyor.
-    console.error("apply_supplier_payment bulunamadı, eski yönteme geri dönülüyor (supabase-tedarikci-odeme-atomik.sql çalıştırılmalı):", rpcErr)
-    for (const a of rpcAllocations) {
-      const { error: upErr } = await supabase.from("purchases").update({ paid_amount: a.new_paid }).eq("id", a.id)
-      if (upErr) throw upErr
-    }
-    if (leftover > 0.009) {
-      const { error: payErr } = await supabase.from("supplier_payments").insert({ supplier_name: supplierName, amount: leftover, payment_date: localDateStr(), note: "Genel ödeme" })
-      if (payErr) throw payErr
-    }
-    await createTransaction({
-      type: "expense",
-      category: "Tedarikçi Ödemesi",
-      amount,
-      description,
-      date: localDateStr(),
-      customer: supplierName,
-      source: "manual",
+  if (result.applied) logActivity("Tedarikçiler", "updated", `${purchase.partyName} — ${purchase.code} için ${amount.toLocaleString("tr-TR")} TL ödendi`)
+}
+
+// Genel ödeme: en eski alışlara dağıtılır; artan tutar ayrı genel ödeme olur.
+export async function paySupplierDebt(supplierName: string, amount: number): Promise<{ allocated: number; leftover: number }> {
+  const result = await securePayment({ scope: "supplier:" + supplierName, amount }, async () => {
+    const { data, error } = await supabase.from("purchases").select("*").eq("kind", "supplier")
+      .eq("party_name", supplierName).order("purchase_date", { ascending: true }).order("created_at", { ascending: true })
+    if (error) throw error
+    type OpenRow = { p: Purchase; remaining: number }
+    const open: OpenRow[] = ((data || []) as any[]).map((r: any): Purchase => fromRow(r))
+      .map((p: Purchase): OpenRow => ({ p, remaining: Math.round((p.total - p.paid) * 100) / 100 }))
+      .filter((x: OpenRow) => x.remaining > 0.009)
+    const { allocations, leftover } = allocatePayment(open.map(x => ({ id: x.p.id, remaining: x.remaining })), amount)
+    const codes: string[] = []
+    const rpcAllocations = allocations.map(a => {
+      const target = open.find(x => x.p.id === a.id)!.p
+      codes.push(target.code)
+      return { id: a.id, new_paid: Math.round((target.paid + a.amount) * 100) / 100 }
     })
-  }
-  logActivity("Tedarikçiler", "updated", `${supplierName} — ${amount.toLocaleString("tr-TR")} TL ödeme yapıldı`)
-  return { allocated: Math.round((amount - leftover) * 100) / 100, leftover }
+    return {
+      p_supplier_name: supplierName, p_amount: amount, p_allocations: rpcAllocations, p_leftover: leftover,
+      p_description: `🚚 Tedarikçi ödemesi: ${supplierName}${codes.length ? ` (${codes.join(", ")})` : ""}`,
+    }
+  })
+  if (result.applied) logActivity("Tedarikçiler", "updated", `${supplierName} — ${amount.toLocaleString("tr-TR")} TL ödeme yapıldı`)
+  return { allocated: Math.round((amount - result.payload.p_leftover) * 100) / 100, leftover: result.payload.p_leftover }
 }
 
 // Envanter formundan eklenen ürünün alışını (envantere zaten eklenmiş) Alışlar'a işler. Stok değişmez;

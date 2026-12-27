@@ -106,13 +106,18 @@ export default function SuppliersPage() {
     try {
       // Ödeme önce en eski alışlara dağıtılır; artan tutar genel ödeme olarak düşülür; kasaya tek gider yazılır
       await paySupplierDebt(supplier.name, amount)
-      const [pay, pur] = await Promise.all([fetchSupplierPayments(), fetchPurchases()])
-      setPayments(pay)
-      setPurchases(pur)
       showToast("Ödeme kaydedildi ve kasaya gider olarak yazıldı.", "success")
+      try {
+        const [pay, pur] = await Promise.all([fetchSupplierPayments(), fetchPurchases()])
+        setPayments(pay)
+        setPurchases(pur)
+      } catch (refreshError) {
+        console.error(refreshError)
+        showToast("Ödeme kaydedildi; bakiye yenilenemedi. Tekrar ödeme yapmadan sayfayı yenileyin.", "error")
+      }
     } catch (err) {
       console.error(err)
-      showToast("Ödeme kaydedilemedi (SQL migrasyonu çalıştırıldı mı?).", "error")
+      showToast(err instanceof Error ? err.message : "Ödeme sonucu doğrulanamadı. Tekrar ödeme yapmadan bakiyeyi kontrol edin.", "error")
     }
   }
 
