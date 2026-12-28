@@ -44,7 +44,26 @@ jobs:
           python3 - <<'PYCODE'
           import base64, hashlib, pathlib, zipfile, io
           lines=pathlib.Path('.github/workflows/rc10-proof.yml').read_text().splitlines()
-          payload=''.join(line.removeprefix('# PAYLOAD UEsDBBQAAAAIAG29nF09HLcqOw8AALEzAAApAAAAcGF0Y2gvY29tcG9uZW50cy9maW5hbmNlL1NldHRsZURpYWxvZy50c3jFGttu3NbxXV9xRORCIrvUOs51rV01stzWcOwEthEgEAT4iDwrscvLgjwrabVZoCjQ
+          payload=''.join(line.removeprefix('# PAYLOAD ') for line in lines if line.startswith('# PAYLOAD '))
+          raw=base64.b64decode(payload,validate=True)
+          assert hashlib.sha256(raw).hexdigest()=='c26610167cf7e7dc798e44a389bf833b97fb521fa00230e0d0cbf4e19a280ae2', 'Fixture archive checksum mismatch'
+          zipfile.ZipFile(io.BytesIO(raw)).extractall('/tmp/rc10-proof')
+          print('Verified fixture archive')
+          PYCODE
+      - name: SQL concurrency and atomicity
+        run: python3 /tmp/rc10-proof/ci/race.py
+      - name: Candidate client tests
+        run: |
+          bash /tmp/rc10-proof/tests/run-client-tests.sh
+          node --test /tmp/rc10-proof/tests/debt-balance.test.mjs
+      - name: Overlay candidate only on ephemeral runner
+        run: cp -a /tmp/rc10-proof/patch/. .
+      - name: Build against current repository
+        run: |
+          if test -f package-lock.json; then npm ci; else npm install --no-audit --no-fund; fi
+          npm run build
+
+# PAYLOAD UEsDBBQAAAAIAG29nF09HLcqOw8AALEzAAApAAAAcGF0Y2gvY29tcG9uZW50cy9maW5hbmNlL1NldHRsZURpYWxvZy50c3jFGttu3NbxXV9xRORCIrvUOs51rV01stzWcOwEthEgEAT4iDwrscvLgjwrabVZoCjQ
 # PAYLOAD om8BgsIPRQH3LU8FrJeiKPymzY/4B5pP6My58fAmKc2lTuwlD+fMzJn7DOnMC0aCOGIpdzY2omSW5ZwsCazem0xYwHt4+ZAlmbh4wilnZEUmeZYQJ2c0gF1m015E4+yop37vZikHrPr2t4yGLNd3TyMel4h+tRVk
 # PAYLOAD gCQF8GJrHm2FAsbCfD+dzXkneIRPLejdOedZ2gl+KB5b8HfnBc8SZG7CeHCsbwsLQxwdbgV63dr6ZD6bgfD0Vn1b1O4/p4sEydcwFhq8ctQTgMzyxX3OEoXGrNX2R3rd2v/5PA+OacHUVn1bJz3T69ZWzc4eO+T3
 # PAYLOAD 00nWwS0+tncxDrrUQsOHcHq5+MTa0SNxRkMN9tmMpXhAAK0v1akKTImwT0MzjIogm6f8kwT/7ZH83c5dDyk/tnbOaA5mbJ5KBJ2b5ePHwUcWhpwV88QcrUTVIa0SoA2NPnwnmqAB8Di4NXCqnnoGqkyP2GNwTlvP
