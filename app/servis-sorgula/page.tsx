@@ -6,9 +6,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Search, Smartphone, User, Phone, FileText, Wallet, RotateCcw } from "lucide-react"
+import { Search, Smartphone, User, Wallet, RotateCcw } from "lucide-react"
 import { fetchRepairPublicByCode, PublicRepairView } from "@/lib/repairs"
-import { getRepairStatusBadge, getRepairPaymentBadge, formatCurrency } from "@/components/repairs/RepairBadges"
+import { getRepairStatusBadge, formatCurrency } from "@/components/repairs/RepairBadges"
+import { PublicRepairPaymentRc9, publicCustomerMaskRc9 } from "@/components/repairs/PublicRepairPaymentRc9"
 
 // Bu sayfa BİLEREK sol menüde YOK ve giriş gerektirmiyor. Müşteri "ne zaman hazır
 // olacak" diye aramak/mesaj beklemek zorunda kalmadan, servis/tamir numarası +
@@ -25,7 +26,7 @@ export default function ServisSorgulaPage() {
   const handleSearch = async () => {
     const c = code.trim()
     const l4 = last4.trim()
-    if (!c) { setError("Servis/tamir numaranızı girin."); return }
+    if (!c || c.length > 40) { setError("Servis/tamir numaranızı girin."); return }
     if (l4.length !== 4 || !/^\d{4}$/.test(l4)) { setError("Telefon numaranızın son 4 hanesini girin."); return }
     setError("")
     setLoading(true)
@@ -68,6 +69,7 @@ export default function ServisSorgulaPage() {
                 <Label className="text-slate-300">Servis / Tamir No</Label>
                 <Input
                   value={code}
+                  maxLength={40}
                   onChange={(e) => setCode(e.target.value)}
                   placeholder="Örn: YTT-0007"
                   className="bg-slate-900 border-slate-600 text-white"
@@ -102,7 +104,7 @@ export default function ServisSorgulaPage() {
         {searched && !loading && !repair && (
           <Card className="bg-slate-800 border-slate-700">
             <CardContent className="py-8 text-center text-slate-400 space-y-4">
-              <p>Kayıt bulunamadı. Servis numarasını ve telefon numaranızın son 4 hanesini kontrol edip tekrar deneyin.</p>
+              <p>Kayıt bulunamadı veya sorgu sınırına ulaşıldı. Bilgilerinizi kontrol edin; çok sık denediyseniz bir süre sonra tekrar deneyin.</p>
               <Button onClick={reset} variant="outline" className="border-slate-600 text-slate-300">
                 <RotateCcw className="h-4 w-4 mr-2" />Tekrar Dene
               </Button>
@@ -121,20 +123,13 @@ export default function ServisSorgulaPage() {
             <CardContent className="space-y-4">
               <div className="flex items-start gap-2 text-sm">
                 <User className="h-4 w-4 text-slate-500 mt-0.5 shrink-0" />
-                <div className="text-white font-medium">{repair.customerName}</div>
+                <div className="text-white font-medium">{publicCustomerMaskRc9(repair.customerName)}</div>
               </div>
 
               <div className="flex items-start gap-2 text-sm">
                 <Smartphone className="h-4 w-4 text-slate-500 mt-0.5 shrink-0" />
                 <div className="text-slate-200">{repair.brand} {repair.model}</div>
               </div>
-
-              {repair.issue && (
-                <div className="flex items-start gap-2 text-sm">
-                  <FileText className="h-4 w-4 text-slate-500 mt-0.5 shrink-0" />
-                  <div className="text-slate-300">{repair.issue}</div>
-                </div>
-              )}
 
               <div className="rounded-lg bg-slate-900/60 border border-slate-700 p-3 space-y-2">
                 <div className="flex items-center justify-between text-sm">
@@ -149,7 +144,7 @@ export default function ServisSorgulaPage() {
                 )}
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-slate-400">Ödeme</span>
-                  {getRepairPaymentBadge(repair.paymentType, repair.remaining)}
+                  <PublicRepairPaymentRc9 paid={repair.paid} remaining={repair.remaining} cost={repair.cost} />
                 </div>
               </div>
 
