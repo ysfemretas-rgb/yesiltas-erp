@@ -1,1 +1,68 @@
-Yeşiltaş ERP v100-rc9 canlı aktif denetim. Yalnız TEST_V100_RC2_261215134243_ önekli sentetik kayıtlar. Gerçek kayıt, silme, mesaj, v95 tekrar yok. Yedek mevcut. Önce sürüm, kasa, borç ve seçilen sentetik ürün stoğunu kaydet. Yönetici olarak yeni sentetik servis oluştur: TEST_V100_RC2_261215134243_RC9_IPTAL, ödemesiz, teslim edilmemiş, işçilik maliyeti yok, pozitif ücret ve bir sentetik stok parçası. Oluşturma sonrası stok -1 ve müşteri borcu artışı doğrula. Bağlı manuel borç veya kasa hareketi varsa iptal deneme, raporla. Servisi iptal et düğmesine bas, onayla. Beklenen: kayıt kalır, iptal edildi görünür, ücret ve kalan sıfır, parça stoğa +1 döner, kasa ve hareket sayısı değişmez, borç başlangıca döner. Yenile, iptal/düzenle/sil eylemleri görünmemeli. Aynı iptali tekrar çalıştırma. Hata veya mutabakat farkında dur. Ödenmiş YTT-0009 üzerinde iptal yapma; yalnız düğme görünürlüğünü kontrol et. RC8.1 geçmiş hareketleri koru. Uygun sentetik satış borcu varsa ayrı 10 TL tahsilat ve iptal testi yap; yoksa raporla. 320 CSS px mümkünse kontrol et. Kimlikleri, stok ve kasa hareketlerini, hata metinlerini raporla. Temizlik yapma.
+YEŞİLTAŞ ERP v103-RC9 — CANLI KABUL TESTİ
+28.12.2026
+
+Canlı ERP, GitHub, Vercel ve Supabase üzerinden bizzat doğrula.
+Gerçek işletme kayıtlarını oluşturma/değiştirme/silme; ödeme, servis yazma,
+SQL/RPC iş kaydı yazma, temizlik, restore veya cron tetikleme yapma.
+Gerçek müşteri adı, UUID, telefon, IMEI, gizli anahtar ve bağlantı paylaşma.
+Kamu sorgu RPC'si RC9'dan sonra özel güvenlik sayacı yazabilir; bunu finansal
+veya servis kaydı yazımı sayma. Toplu sorgu, brute force, limit doldurma yok.
+Olumlu servis sorgusu yalnız kullanıcının açıkça verdiği yetkili sentetik
+test kaydı/QR varsa tek sefer yapılabilir. Yoksa Test Edilemedi. Canlıda
+sentetik servis oluşturma. Gerçek işletme verisi arama veya raporlama yok.
+
+1. DAĞITIM
+GitHub main commit, Vercel Production Ready/Current ve gerçek build logları.
+Aşağıdaki üç TSX dosyasının güncel olduğunu kontrol et:
+app/servis-sorgula/page.tsx
+app/repair-status/[id]/page.tsx
+components/repairs/PublicRepairPaymentRc9.tsx
+Sistem etiketi bu pakette değiştirilmedi; bunu tek başına hata sayma.
+Önceki push-digest cron korunmalı, market-prices cron bulunmamalı.
+
+2. SQL
+Yalnız 03-RC9-KONTROL.sql salt okunur sorgusunun gerçek çıktısını doğrula.
+RC9_PRESENT; counter_rls true; anon_counter_access false;
+auth_counter_access false; anon_helper_access false; auth_helper_access false;
+anon_qr_exec true; anon_code_exec true; qr_limit_in_definition true;
+code_limit_in_definition true. 00/01/02 kurulum dosyalarını yeniden çalıştırma.
+Prova ve kurulumun eski sonuçları varsa ayrı raporla.
+Kaynakta sabit pencere limitleri: kod başına 8/10 dakika, QR başına 30/10
+dakika, her rota için bağımsız 120/dakika; sayaç helper'ı istemciye kapalı.
+Canlı limit doldurma veya paralel saldırı denemesi yok. Yerel test kanıtını
+canlıda doğrulanmış gibi sunma.
+
+3. KAMU SERVİS EKRANLARI
+/servis-sorgula adresini aç; boş ve geçersiz telefon taslağı engellenmeli.
+Yalnız sentetik kodla tek olumsuz sorgu, izinli sentetik servis varsa tek
+pozitif sorgu. QR ekranı aynı /repair-status/[id] biçiminde.
+Müşteri adı ilk karakter + ***; telefon, IMEI, müşteri kodu, arıza, not ve
+nakit/kart/havale yöntemi görünmemeli. Gizli alanlar yalnız UI'de değil,
+SQL sonucu tanımında da boş; kodlu sorguda id null. Cihaz, durum, tutar,
+kalan ödeme, tarih görünmeli. Ödenmedi/Kısmi ödeme/Ödendi/Ücret yok
+durumları finansal özetle uyumlu. Geçersiz veya limit dolu mesajı kayıt
+varlığını ayırmamalı. Pozitif senaryo için yetkili sentetik kayıt yoksa
+Test Edilemedi. 320,390,1366 gerçek CSS px; yatay taşma varsa raporla.
+
+4. İŞLETME MUTABAKATI
+Başlangıç ve bitiş: müşteri 10, envanter 25 (24 aktif), satış 8,
+servis 6, alış 19, kasa 26, tedarikçi 9, net kasa -15.291,18 TL,
+müşteri borcu 3.700 TL, tedarikçi borcu 5.450 TL,
+stok maliyeti 20.417 TL, katalog 964, teklif 1, test tedarikçi fiyatları 2.
+Bu referanslar önceki denetimden; güncel başlangıcı ölç, gerçek işletme
+değişikliği varsa yalnız farkı raporla; verileri eski değere zorla getirme.
+TEST_V102_MUSTERI ve TEST_V102_TED_A/B korunmalı. USD/TRY farkını ayrı belirt.
+
+5. REGRESYON
+17 ERP ekranı açılır; yönetici avatarı, duvar kâğıdı, personel yönetimi yok.
+Hızlı Fiyat Teklifi manuel 50 TL kur: iPhone 6S 900/650/1.950 TL,
+iPhone 14 Pro Soft OLED 3.800 TL. Otomatik piyasa taraması yok.
+Tedarikçi ödeme taslağında 10.123, negatif, sıfır, harfli, borcu aşan
+tutar kaydetme engelli; 100+50 TL birleşik taslağı kalan borcu doğru göstermeli.
+Gerçek ödeme veya indirim kaydetme. Test temizleme ve restore kilitleri pasif.
+ 
+6. RAPOR
+Başarılı / başarısız / test edilemedi ayrımı. Commit/build; SQL çıktısı;
+başlangıç/bitiş mutabakatı; test ölçümleri. Gerçek eşzamanlı ödeme ve
+bağımsız DB/Storage restore hâlâ ayrı test ortamı gerektirir.
+Kapsamlı v103-FINAL onayı verme.

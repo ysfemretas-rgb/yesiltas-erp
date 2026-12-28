@@ -1,0 +1,24 @@
+28.12.2026 — RC9 yerel kabul sonuçları
+
+GitHub kaynak karşılaştırması: iki eski sayfa normalize içerik uzunluğu ve FNV parmak izi eşleşti.
+
+SQL (PGlite, sentetik schema, orijinal v101 RPC gövdeleri):
+1. Ön kontrol iki kaynak parmak izi — PASS
+2. Tam prova geri alındı — PASS
+3. Kurulum SQL ve izin kontrolü — PASS
+4. Anonim doğrudan tablo ve sayaç erişimi reddi — PASS
+5. Geçersiz giriş sayaç ve kayıt üretmez — PASS
+6. Kodla pozitif eşleşme, gizli veri yok — PASS
+7. QR pozitif eşleşme, gizli veri yok — PASS
+8. Yanlış telefon reddi; kod başına 8 deneme ve normalleştirme — PASS
+9. QR başına 30 sorgu sınırı — PASS
+10. Authenticated kullanıcı da aynı kamu sınırına tabi — PASS
+11. Kod yolu global dakikalık sınır ve bağımsız QR yolu — PASS
+12. Süresi dolan sayaçların temizlenmesi — PASS
+13. İşletme kayıtları değişmedi — PASS
+14. İkinci kurulum güvenle reddedildi — PASS
+
+14/14 SQL testleri geçti.
+TSX transpile: 3/3, maske: 4/4, ödeme durumu: 7/7, UI gizlilik: 2/2.
+
+Canlı Supabase fonksiyon hash ön kontrolü bekliyor; tam Next.js build, canlı PostgREST, eşzamanlı bağlantı, restore test edilmedi.

@@ -1,1 +1,59 @@
-RC9 sınırlı servis iptali ön sürümü. Önce yedek ve supabase-v100-rc9.sql, sonra app/lib/public kopyala, commit/push. SQL hata verirse dur. Mevcut status CHECK kısıtı cancelled değerini kabul etmeyebilir; canlı SQL/derleme doğrulanmadı. Yalnız ödemesiz, bağlı finans kaydı olmayan, teslim edilmemiş, işçilik maliyeti olmayan servisler. Ödenmiş servis iadesi yok. İptal edilen kayıtlar ve journal korunur; final temizliği için özel yetkili SQL tasarlanmalıdır. Diğer finansal geliştirmeler dahil değil.
+YEŞİLTAŞ ERP v103-RC9 — Servis sorgulama güvenliği
+28.12.2026
+DİKKAT: YEŞİLTAŞ ERP projesine aittir; WEAR ERP'ye yüklenmez.
+
+1) ZIP'i yerel bilgisayarda çıkartın. Önemli: tüm ZIP'i GitHub'a yüklemeyin.
+2) Supabase > SQL Editor (yesiltas-erp) yeni sekmede
+   SUPABASE-SQL/00-RC9-ON-KONTROL.sql içeriğini çalıştırın.
+   İki satırın matches, present, security_definer, anon_exec ve authenticated_exec
+   sütunları TRUE olmalıdır. Herhangi biri FALSE/NULL ise DURUN; çıktıyı iletin.
+   Kurulum dosyasındaki hash kontrolünü veya güvenlik kontrolünü kaldırmayın.
+3) Aynı projede 01-RC9-PROVA.sql dosyasını tümüyle çalıştırın.
+   Beklenen son sonuç: RC9_DRY_RUN_ROLLED_BACK. Hata olursa DURUN.
+   Prova iş kayıtlarına dokunmaz. İç sayaç denemesi ve DDL geri alınır.
+4) GitHub ysfemretas-rgb/yesiltas-erp main:
+   mevcut dosyaları güncellemek için SADECE GITHUB-YUKLE İÇİNDEKİ
+   app ve components klasörlerini proje köküne, yolları koruyarak yükleyin.
+   Toplam üç TSX dosyası:
+   app/servis-sorgula/page.tsx
+   app/repair-status/[id]/page.tsx
+   components/repairs/PublicRepairPaymentRc9.tsx
+   SQL, kurulum metni, test dosyası ve ZIP'i GitHub'a yüklemeyin.
+   Vercel yeni Production Ready/Current olana kadar bekleyin. Build başarısızsa
+   SQL kurulumuna geçmeyin. Önceki commit'i koruyun.
+5) Supabase SQL Editor'da 02-RC9-KURULUM.sql dosyasını tümüyle çalıştırın.
+   Beklenen: RC9_INSTALLED. İşletme kaydı yazılmaz. İki RPC'nin gövdesi
+   değiştirilir; özel ve RLS etkin sorgu sayaç tablosu eklenir.
+6) 03-RC9-KONTROL.sql çalıştırın. Beklenen:
+   RC9_PRESENT, counter_rls true, anon_counter_access false,
+   auth_counter_access false, anon_helper_access false, auth_helper_access false,
+   anon_qr_exec true, anon_code_exec true, qr_limit_in_definition true,
+   code_limit_in_definition true. İşletme toplamları başlangıçla eşleşmeli.
+7) RC9-TEST-PROMPT.txt'yi kullanarak canlı kabul yapın.
+   Sistem sürüm etiketi bu küçük pakette değiştirilmedi; dağıtımı commit ile doğrulayın.
+
+KAPSAM / GEREKÇE:
+- Mevcut QR adresi /repair-status/[id] ve /servis-sorgula korunur.
+- Ad her iki yolda da ilk karakter + *** olur; telefon/IMEI/arıza/not/ödeme
+  yöntemi API cevabında gizlenir. Kodlu sorgu yanıtı dahili UUID'yi vermez.
+- Cihaz, servis durumu, tutar, ödeme bakiyesi ve tarih korunur.
+  Yönetici ekranı ve iş kayıtları değişmez.
+- Kod başına 8 sorgu / 10 dakika; QR başına 30 sorgu / 10 dakika.
+  Her sorgulama yolu genel olarak ayrı ayrı 120 sorgu / dakika ile sınırlı.
+  Başarılı ve başarısız, biçim olarak geçerli sorgular sayılır. Biçim geçersizse
+  sayaç yazılmaz. Limit dolduğunda aynı genel "kayıt bulunamadı veya sorgu sınırı"
+  mesajı görünür. Titiz rate-limit testi yalnız izole veritabanında yapılır.
+- Sabit zaman pencereleri kullanılır. Pencere sınırında kısa süreli daha yüksek
+  yoğunluk mümkündür. Genel limit kasıtlı olarak yoğun saldırıda geçici hizmet
+  kesintisi yaratabilir; IP bazlı veya tam DDoS koruması değildir. Sayaç tablosu
+  ham servis kodu, telefon, IP veya müşteri ayrıntısı tutmaz. Hedef anahtarı
+  hash'lenir, eski sayaçlar sonraki geçerli çağrıda temizlenir.
+- QR bağlantısı sahiplik anahtarı gibi davranır. Mevcut basılı QR'leri geçersiz
+  kılmamak için ek doğrulama zorunluluğu getirilmedi. QR URL'si paylaşılmamalı.
+- Canlı fonksiyon gövdeleri bu aşamada bağımsız SQL Editor'dan doğrulanmadı;
+  ön kontrol bu yüzden ZORUNLU. GitHub iki eski ekran kaynakları karşılaştırıldı.
+  Yerel PGlite 14/14 SQL testleri, TSX transpile 3/3, maske 4/4 ve ödeme
+  durumu 7/7 geçti. Tam Next.js build, gerçek çok bağlantılı eşzamanlılık,
+  canlı PostgREST ve bağımsız DB/Storage restore test edilmedi.
+- Paket kurulurken başka finans/servis işlemi yapmayın.
+- Canlıya henüz kurulum yapılmadı. FINAL kabulü değildir.
