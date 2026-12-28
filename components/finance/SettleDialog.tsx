@@ -11,10 +11,11 @@ import { Purchase, fetchPurchases } from "@/lib/purchases"
 import { supplierDebtInfo } from "@/lib/supplierDebt"
 import { settleCustomerDebts, settleSupplierDebt, loadCustomerOpenItems, CustomerOpenItem } from "@/lib/settlement"
 import { discountAmount, r2 } from "@/lib/settlementMath"
+import { parseSettlementAmount } from "@/lib/settlementAmountRc8"
+import { resumeSupplierSettlement } from "@/lib/supplierSettlementRc8"
 import { useExchangeRates } from "@/hooks/useExchangeRates"
 
 const money = (n: number) => new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(n)
-const toNum = (s: string) => Number(String(s).replace(",", ".")) || 0
 
 // "İndirimle kapat": borçtan ÖDENEN (kasaya yazılır) ve İNDİRİM (kasaya yazılmaz) ayrı girilir.
 // Örn. 350 borç → 300 öde + 50 indirim → borç kapanır, kasaya yalnızca 300 gelir yazılır.
@@ -70,11 +71,15 @@ export function SettleDialog({
     return r2(supplierDebtInfo(supplier.name, inventory, purchases, payments, rates).debt)
   }, [kind, customer, supplier, inventory, purchases, payments, rates, openItems])
 
-  const pay = r2(Math.max(0, toNum(payStr)))
-  const discount = discType === "pct" ? discountAmount("pct", toNum(discStr), debt) : r2(Math.max(0, toNum(discStr)))
+  const payValue = parseSettlementAmount(payStr)
+  const discValue = parseSettlementAmount(discStr)
+  const payInvalid = payValue === null
+  const discInvalid = discValue === null || (discType === "pct" && discValue > 100)
+  const pay = payValue ?? 0
+  const discount = discInvalid ? 0 : discType === "pct" ? discountAmount("pct", discValue ?? 0, debt) : (discValue ?? 0)
   const remainingAfter = r2(debt - pay - discount)
   const over = pay + discount > debt + 0.004
-  const canSave = !!partyKey && debt > 0 && pay + discount > 0 && !over && !saving
+  const canSave = !!partyKey && (kind === "supplier" ? !!supplier : !!customer) && !loading && !payInvalid && !discInvalid && debt > 0 && pay + discount > 0 && !over && !saving
 
   // Borçlu taraflar önce
   const debtOfCustomer = (id: string) => r2((openItems.get(id) || []).reduce((s, i) => s + i.remaining, 0))
@@ -107,8 +112,19 @@ export function SettleDialog({
     }
   }
 
+  const resume = async () => {
+    if (saving) return
+    setSaving(true); setError("")
+    try {
+      await resumeSupplierSettlement()
+      onDone("Bekleyen tedarikçi işlemi doğrulandı. Bakiyeler yenileniyor.")
+      onClose()
+    } catch (e: any) { setError(e?.message || "Bekleyen işlem doğrulanamadı.") }
+    finally { setSaving(false) }
+  }
+
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose() }}>
+    <Dialog open={open} onOpenChange={(o) => { if (!o && !saving) onClose() }}>
       <DialogContent className="max-w-md bg-slate-900 border-slate-700 text-white max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-white">{kind === "customer" ? "💰 Müşteriden Tahsilat / İndirimle Kapat" : "🏭 Tedarikçiye Ödeme / İndirimle Kapat"}</DialogTitle>
@@ -120,7 +136,7 @@ export function SettleDialog({
             <select
               value={partyKey}
               onChange={(e) => { setPartyKey(e.target.value); setPayStr(""); setDiscStr(""); setError("") }}
-              disabled={kind === "customer" ? !!presetCustomerId : !!presetSupplierName}
+              disabled={saving || (kind === "customer" ? !!presetCustomerId : !!presetSupplierName)}
               className="w-full rounded-md bg-slate-800 border border-slate-600 text-white p-2"
             >
               <option value="">— Seçin —</option>
@@ -142,27 +158,27 @@ export function SettleDialog({
                 <>
                   <div className="space-y-1">
                     <label className="text-xs text-slate-400">{kind === "customer" ? "Alınan para (kasaya GELİR yazılır)" : "Ödenen para (kasaya GİDER yazılır)"}</label>
-                    <Input inputMode="decimal" value={payStr} onChange={(e) => setPayStr(e.target.value)} placeholder="0" className="bg-slate-800 border-slate-600 text-white" />
+                    <Input inputMode="decimal" value={payStr} aria-invalid={payInvalid} disabled={saving} onChange={(e) => setPayStr(e.target.value)} placeholder="0" className="bg-slate-800 border-slate-600 text-white" />
                   </div>
                   <div className="space-y-1">
                     <label className="text-xs text-slate-400">İndirim (kasaya yazılmaz)</label>
                     <div className="flex gap-2">
-                      <Input inputMode="decimal" value={discStr} onChange={(e) => setDiscStr(e.target.value)} placeholder="0" className="bg-slate-800 border-slate-600 text-white" />
+                      <Input inputMode="decimal" value={discStr} aria-invalid={discInvalid} disabled={saving} onChange={(e) => setDiscStr(e.target.value)} placeholder="0" className="bg-slate-800 border-slate-600 text-white" />
                       <div className="flex rounded-md overflow-hidden border border-slate-600 shrink-0">
                         {(["amt", "pct"] as const).map((t) => (
-                          <button key={t} type="button" onClick={() => setDiscType(t)} className={`px-3 text-sm ${discType === t ? "bg-emerald-600 text-white" : "bg-slate-800 text-slate-300"}`}>{t === "amt" ? "₺" : "%"}</button>
+                          <button key={t} type="button" disabled={saving} onClick={() => setDiscType(t)} className={`px-3 text-sm ${discType === t ? "bg-emerald-600 text-white" : "bg-slate-800 text-slate-300"}`}>{t === "amt" ? "₺" : "%"}</button>
                         ))}
                       </div>
                     </div>
-                    {discType === "pct" && toNum(discStr) > 0 && <p className="text-[11px] text-slate-500">Borcun %{toNum(discStr)}'i = {money(discount)}</p>}
+                    {discType === "pct" && !discInvalid && (discValue ?? 0) > 0 && <p className="text-[11px] text-slate-500">Borcun %{discValue}'i = {money(discount)}</p>}
                   </div>
                   <div className="flex gap-2 flex-wrap">
-                    <Button type="button" size="sm" variant="outline" className="border-slate-600 text-slate-300" onClick={() => { setPayStr(String(debt)); setDiscStr(""); setDiscType("amt") }}>Tamamını {kind === "customer" ? "tahsil et" : "öde"}</Button>
-                    <Button type="button" size="sm" variant="outline" className="border-emerald-700 text-emerald-300" onClick={() => { setDiscType("amt"); setDiscStr(String(Math.max(0, r2(debt - pay)))) }}>Kalanı indirim yap</Button>
+                    <Button type="button" size="sm" variant="outline" disabled={saving} className="border-slate-600 text-slate-300" onClick={() => { setPayStr(String(debt)); setDiscStr(""); setDiscType("amt") }}>Tamamını {kind === "customer" ? "tahsil et" : "öde"}</Button>
+                    <Button type="button" size="sm" variant="outline" disabled={saving || payInvalid} className="border-emerald-700 text-emerald-300" onClick={() => { setDiscType("amt"); setDiscStr(String(Math.max(0, r2(debt - pay)))) }}>Kalanı indirim yap</Button>
                   </div>
                   <div className="space-y-1">
                     <label className="text-xs text-slate-400">Not (isteğe bağlı)</label>
-                    <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Örn: nakit ödeme indirimi" className="bg-slate-800 border-slate-600 text-white" />
+                    <Input value={note} maxLength={2000} disabled={saving} onChange={(e) => setNote(e.target.value)} placeholder="Örn: nakit ödeme indirimi" className="bg-slate-800 border-slate-600 text-white" />
                   </div>
 
                   <div className="rounded-lg bg-slate-800/60 border border-slate-700 p-3 space-y-1">
@@ -178,7 +194,9 @@ export function SettleDialog({
               )}
             </>
           )}
+          {(payInvalid || discInvalid) && <p role="alert" className="text-red-400 text-xs">Ödeme ve indirim en fazla iki ondalıklı, negatif olmayan sayı olmalı. Yüzde 100'ü aşamaz.</p>}
           {error && <p className="text-red-400 text-xs whitespace-pre-wrap">{error}</p>}
+          {kind === "supplier" && <Button type="button" variant="outline" disabled={saving || loading} onClick={resume} className="w-full border-slate-600 text-slate-300">Bekleyen işlemi doğrula / sürdür</Button>}
           <Button disabled={!canSave} onClick={save} className="w-full bg-emerald-600 hover:bg-emerald-700">{saving ? "Kaydediliyor..." : "Kaydet"}</Button>
         </div>
       </DialogContent>

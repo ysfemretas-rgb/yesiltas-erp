@@ -6,7 +6,8 @@ import { logActivity } from "@/lib/activityLog"
 import { localDateStr } from "@/lib/dates"
 import { planSettlement, r2, OpenItem, SettlementPlan } from "@/lib/settlementMath"
 import { collectBalance, discountBalance, collectManualDebt, discountManualDebt } from "@/lib/customers"
-import { fetchPurchases, paySupplierDebt, discountPurchase } from "@/lib/purchases"
+import { atomicSupplierSettlement } from "@/lib/supplierSettlementRc8"
+import { isSettlementAmount } from "@/lib/settlementAmountRc8"
 import { fetchSales } from "@/lib/sales"
 import { fetchRepairs } from "@/lib/repairs"
 
@@ -116,6 +117,7 @@ export async function settleCustomerDebts(
   discount: number,
   note = ""
 ): Promise<{ plan: SettlementPlan; warning?: string }> {
+  if (![pay, discount].every(isSettlementAmount)) throw Error("Tutar en fazla iki ondalıklı ve negatif olmayan sayı olmalı.")
   const items = (await loadCustomerOpenItems(allCustomers)).get(customer.id) || []
   const plan = planSettlement(items, pay, discount)
   const byId = new Map(items.map((d) => [d.id, d]))
@@ -137,36 +139,8 @@ export async function settleCustomerDebts(
 }
 
 // ---------- Tedarikçi ----------
-const LEGACY_ID = "__legacy__"
-
-// netDebt: Tedarikçiler sayfasında görünen toplam borç (eski ürün borcu + alışların kalanı − genel ödemeler)
-export async function settleSupplierDebt(
-  supplierName: string,
-  netDebt: number,
-  pay: number,
-  discount: number,
-  note = ""
-): Promise<{ plan: SettlementPlan; warning?: string }> {
-  const purchases = (await fetchPurchases()).filter((p) => p.kind === "supplier" && p.partyName === supplierName)
-  purchases.sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt))
-  const open: OpenItem[] = purchases.map((p) => ({ id: p.id, remaining: r2(p.total - p.paid) })).filter((x) => x.remaining > 0.004)
-  const purchasesRemaining = r2(open.reduce((s, x) => s + x.remaining, 0))
-  const legacy = r2(netDebt - purchasesRemaining)
-  if (legacy > 0.004) open.push({ id: LEGACY_ID, remaining: legacy })
-  const plan = planSettlement(open, pay, discount)
-
-  // Ödeme: mevcut genel ödeme işlevi (en eski alıştan başlar, artan eski ürün borcundan düşer; kasaya TEK gider yazar)
-  if (plan.payTotal > 0.004) await paySupplierDebt(supplierName, plan.payTotal)
-  // İndirim: alışların toplamı düşer; eski ürün borcuna düşen kısım kasasız "genel ödeme" olarak işlenir
-  for (const a of plan.discounts) {
-    if (a.id === LEGACY_ID) {
-      const { error } = await supabase.from("supplier_payments").insert({ supplier_name: supplierName, amount: a.amount, payment_date: localDateStr(), note: `İndirim${note ? " — " + note : ""} (kasaya yazılmaz)` })
-      if (error) throw error
-    } else {
-      await discountPurchase(a.id, a.amount)
-    }
-  }
-  const warning = (await recordDiscount("supplier", supplierName, plan.discountTotal, note, "")) || undefined
-  logActivity("Tedarikçiler", "updated", `${supplierName} — borç kapatma: ${plan.payTotal} TL ödeme, ${plan.discountTotal} TL indirim, kalan ${plan.remainingAfter} TL`)
-  return { plan, warning }
+// Ödeme, indirim ve makbuz tek sunucu transaction'ında. Fallback yok.
+export async function settleSupplierDebt(supplierName: string, netDebt: number, pay: number, discount: number, note = ""): Promise<{ plan: Pick<SettlementPlan, "payTotal" | "discountTotal" | "remainingAfter" | "totalOpen">; warning?: string }> {
+  if (![netDebt,pay,discount].every(isSettlementAmount)) throw Error("Geçersiz ödeme/indirim tutarı.")
+  return atomicSupplierSettlement(supplierName,netDebt,pay,discount,note)
 }
