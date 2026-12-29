@@ -13,6 +13,7 @@ import { settleCustomerDebts, settleSupplierDebt, loadCustomerOpenItems, Custome
 import { discountAmount, r2 } from "@/lib/settlementMath"
 import { parseSettlementAmount } from "@/lib/settlementAmountRc8"
 import { resumeSupplierSettlement } from "@/lib/supplierSettlementRc8"
+import { resumeCustomerSettlement, customerReceiptHistory, reverseCustomerReceipt, type CustomerReceipt } from "@/lib/customerSettlementRc10"
 import { useExchangeRates } from "@/hooks/useExchangeRates"
 
 const money = (n: number) => new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(n)
@@ -49,18 +50,26 @@ export function SettleDialog({
   const [note, setNote] = useState("")
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
+  const [history, setHistory] = useState<CustomerReceipt[] | null>(null)
+  const [historyBusy, setHistoryBusy] = useState(false)
+  const [reverseId, setReverseId] = useState("")
+  const [reverseReason, setReverseReason] = useState("")
+  useEffect(()=>{setHistory(null);setReverseId("");setReverseReason("")},[open,partyKey])
+
 
   useEffect(() => {
     if (!open) return
     setPayStr(""); setDiscStr(""); setDiscType("amt"); setNote(""); setError("")
     setPartyKey(kind === "customer" ? presetCustomerId || "" : presetSupplierName || "")
-    setLoading(true)
+    setLoading(true); setOpenItems(new Map()); setCustomers([]); setSuppliers([])
+    let active=true
     const load = kind === "customer"
-      ? fetchCustomers().then(async (c) => { setCustomers(c); setOpenItems(await loadCustomerOpenItems(c)) })
+      ? fetchCustomers().then(async (c) => { const items=await loadCustomerOpenItems(c); if(active){setCustomers(c); setOpenItems(items)} })
       : Promise.all([fetchSuppliers(), fetchInventory(), fetchPurchases(), fetchSupplierPayments()]).then(([s, i, p, pay]) => {
-          setSuppliers(s); setInventory(i); setPurchases(p); setPayments(pay)
+          if(active){setSuppliers(s); setInventory(i); setPurchases(p); setPayments(pay)}
         })
-    load.catch((e) => setError(e?.message || "Veriler yüklenemedi.")).finally(() => setLoading(false))
+    load.catch((e) => {if(active)setError(e?.message || "Veriler yüklenemedi.")}).finally(() => {if(active)setLoading(false)})
+    return ()=>{active=false}
   }, [open, kind, presetCustomerId, presetSupplierName])
 
   const customer = kind === "customer" ? customers.find((c) => c.id === partyKey) : undefined
@@ -79,7 +88,7 @@ export function SettleDialog({
   const discount = discInvalid ? 0 : discType === "pct" ? discountAmount("pct", discValue ?? 0, debt) : (discValue ?? 0)
   const remainingAfter = r2(debt - pay - discount)
   const over = pay + discount > debt + 0.004
-  const canSave = !!partyKey && (kind === "supplier" ? !!supplier : !!customer) && !loading && !payInvalid && !discInvalid && debt > 0 && pay + discount > 0 && !over && !saving
+  const canSave = !!partyKey && (kind === "supplier" ? !!supplier : !!customer) && !loading && !payInvalid && !discInvalid && debt > 0 && pay + discount > 0 && !over && !saving && !reverseId && !historyBusy
 
   // Borçlu taraflar önce
   const debtOfCustomer = (id: string) => r2((openItems.get(id) || []).reduce((s, i) => s + i.remaining, 0))
@@ -96,7 +105,7 @@ export function SettleDialog({
     try {
       const noteText = note.trim()
       const res = kind === "customer"
-        ? await settleCustomerDebts(customer!, customers, pay, discount, noteText)
+        ? await settleCustomerDebts(customer!, openItems.get(customer!.id) || [], debt, pay, discount, noteText)
         : await settleSupplierDebt(supplier!.name, debt, pay, discount, noteText)
       const who = kind === "customer" ? customer!.name : supplier!.name
       const left = res.plan.remainingAfter
@@ -116,13 +125,31 @@ export function SettleDialog({
     if (saving) return
     setSaving(true); setError("")
     try {
-      await resumeSupplierSettlement()
-      onDone("Bekleyen tedarikçi işlemi doğrulandı. Bakiyeler yenileniyor.")
+      if (kind === "customer") await resumeCustomerSettlement()
+      else await resumeSupplierSettlement()
+      onDone("Bekleyen işlem doğrulandı. Bakiyeler yenileniyor.")
       onClose()
     } catch (e: any) { setError(e?.message || "Bekleyen işlem doğrulanamadı.") }
     finally { setSaving(false) }
   }
 
+  const showHistory=async()=>{
+    if(!customer||saving||historyBusy)return
+    setHistoryBusy(true);setError("")
+    try{setHistory(await customerReceiptHistory(customer.id))}
+    catch(e:any){setError(e?.message||"Geçmiş alınamadı.")}
+    finally{setHistoryBusy(false)}
+  }
+  const reverse=async()=>{
+    if(!reverseId||!reverseReason.trim()||saving)return
+    setSaving(true);setError("")
+    try{
+      await reverseCustomerReceipt(reverseId,reverseReason)
+      onDone("Tahsilat ve indirim iptal edildi; kasa ve borç bakiyeleri yenileniyor.")
+      onClose()
+    }catch(e:any){setError(e?.message||"İptal doğrulanamadı. Aynı kaydın sonucunu kontrol edin.")}
+    finally{setSaving(false)}
+  }
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o && !saving) onClose() }}>
       <DialogContent className="max-w-md bg-slate-900 border-slate-700 text-white max-h-[90vh] overflow-y-auto">
@@ -136,7 +163,7 @@ export function SettleDialog({
             <select
               value={partyKey}
               onChange={(e) => { setPartyKey(e.target.value); setPayStr(""); setDiscStr(""); setError("") }}
-              disabled={saving || (kind === "customer" ? !!presetCustomerId : !!presetSupplierName)}
+              disabled={saving || historyBusy || (kind === "customer" ? !!presetCustomerId : !!presetSupplierName)}
               className="w-full rounded-md bg-slate-800 border border-slate-600 text-white p-2"
             >
               <option value="">— Seçin —</option>
@@ -194,9 +221,28 @@ export function SettleDialog({
               )}
             </>
           )}
+          {kind==="customer" && customer && <div className="space-y-2 border-t border-slate-700 pt-3">
+            <Button type="button" variant="outline" disabled={saving||historyBusy} onClick={showHistory} className="w-full border-slate-600 text-slate-300">{historyBusy?"Geçmiş yükleniyor...":"Tahsilat geçmişi / Tam iptal"}</Button>
+            {history && <div className="space-y-2">
+              {history.length===0&&<p className="text-slate-400">Yeni güvenli tahsilat kaydı yok.</p>}
+              {history.map(r=><div key={r.id} className="rounded border border-slate-700 p-2 space-y-1">
+                <p className="text-xs text-slate-400">{new Date(r.at).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"})}</p>
+                <p>Alınan: {money(r.pay)} · İndirim: {money(r.discount)}</p>
+                {r.reversed?<p className="text-amber-300">İptal edildi</p>:<Button type="button" size="sm" variant="outline" disabled={saving} onClick={()=>{setReverseId(r.id);setReverseReason("")}} className="border-red-700 text-red-300">Tam iptal</Button>}
+                {reverseId===r.id&&<div className="space-y-2">
+                  <p className="text-amber-300 text-xs">Tahsilatın tamamı ters kasa hareketiyle, indirim ise karşı kayıtla geri alınır. Bankaya otomatik iade gönderilmez. Sonradan değişen kayıtlar iptal edilemez.</p>
+                  <Input value={reverseReason} maxLength={1000} disabled={saving} onChange={e=>setReverseReason(e.target.value)} placeholder="İptal nedeni" className="bg-slate-800 border-slate-600 text-white"/>
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" size="sm" disabled={saving||!reverseReason.trim()} onClick={reverse} className="bg-red-700 hover:bg-red-800">Tam iptali onayla</Button>
+                    <Button type="button" size="sm" variant="outline" disabled={saving} onClick={()=>{setReverseId("");setReverseReason("")}}>Vazgeç</Button>
+                  </div>
+                </div>}
+              </div>)}
+            </div>}
+          </div>}
           {(payInvalid || discInvalid) && <p role="alert" className="text-red-400 text-xs">Ödeme ve indirim en fazla iki ondalıklı, negatif olmayan sayı olmalı. Yüzde 100'ü aşamaz.</p>}
           {error && <p className="text-red-400 text-xs whitespace-pre-wrap">{error}</p>}
-          {kind === "supplier" && <Button type="button" variant="outline" disabled={saving || loading} onClick={resume} className="w-full border-slate-600 text-slate-300">Bekleyen işlemi doğrula / sürdür</Button>}
+          <Button type="button" variant="outline" disabled={saving || loading || !!reverseId} onClick={resume} className="w-full border-slate-600 text-slate-300">Bekleyen işlemi doğrula / sürdür</Button>
           <Button disabled={!canSave} onClick={save} className="w-full bg-emerald-600 hover:bg-emerald-700">{saving ? "Kaydediliyor..." : "Kaydet"}</Button>
         </div>
       </DialogContent>

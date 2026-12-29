@@ -1,8 +1,7 @@
 import { supabase, fetchAllRows } from "@/lib/supabase"
 import { logActivity } from "@/lib/activityLog"
-import { createTransaction } from "@/lib/finance"
 import { localDateStr, dbDateToLocal } from "@/lib/dates"
-import { allocateInstallments } from "@/lib/money"
+import { atomicCustomerRow } from "@/lib/customerSettlementRc10"
 
 export interface Debt {
   id: string
@@ -49,7 +48,9 @@ function debtFromRow(row: any): Debt {
   }
   return {
     id: row.id,
-    amount: Number(row.total_amount) || 0,
+    amount: !row.source_type && row.status !== "Tamamlandı"
+      ? (Number(row.remaining_amount ?? row.total_amount) || 0)
+      : (Number(row.total_amount) || 0),
     description: row.description ?? "",
     date: dbDateToLocal(row.created_at),
     status: statusMap[row.status] ?? "unpaid",
@@ -254,175 +255,34 @@ export async function deleteDebtsBySource(sourceType: "device" | "sale", sourceI
 }
 
 export async function payDebt(debtId: string): Promise<void> {
-  const { data: existing, error: fetchError } = await supabase.from("debts").select("total_amount, customer_id, description, status").eq("id", debtId).single()
-  if (fetchError) throw fetchError
-  if (existing?.status === "Tamamlandı") return
-  const { error } = await supabase.from("debts").update({
-    status: "Tamamlandı",
-    paid_amount: existing?.total_amount ?? 0,
-    remaining_amount: 0,
-  }).eq("id", debtId)
-  if (error) throw error
-  const amount = Number(existing?.total_amount) || 0
-  logActivity("Müşteriler", "updated", `${amount.toLocaleString("tr-TR")} TL borç ödendi olarak işaretlendi`)
-
-  // Tahsil edilen borç kasaya gelir olarak yazılır (eskiden hiç yazılmıyordu).
-  if (amount > 0) {
-    try {
-      let customerName = ""
-      if (existing?.customer_id) {
-        const { data: c } = await supabase.from("customers").select("name").eq("id", existing.customer_id).single()
-        customerName = c?.name ?? ""
-      }
-      await createTransaction({
-        type: "income",
-        category: "Borç Tahsilatı",
-        amount,
-        description: `💰 Borç tahsilatı: ${customerName} - ${existing?.description || ""}`.trim(),
-        date: localDateStr(),
-        customer: customerName,
-        source: "manual",
-      })
-    } catch (e) {
-      console.error("Tahsilat kasaya yazılamadı:", e)
-    }
-  }
+  await atomicCustomerRow("manual",debtId)
 }
 
-// Satış veya tamirden doğan kalan bakiyeyi (kısmen ya da tamamen) tahsil eder:
-// kaydın ödenen/kalan tutarını günceller, bağlı borç kaydını senkronlar ve kasaya gelir yazar.
 export async function collectBalance(
-  kind: "sale" | "repair",
-  id: string,
-  amount?: number
+  kind: "sale" | "repair", id: string, amount?: number
 ): Promise<{ paid: number; remaining: number; collected: number }> {
-  const table = kind === "sale" ? "sales" : "devices"
-  const nameCol = "customer_name"
-  const selectCols = kind === "sale" ? `paid_amount, remaining_amount, ${nameCol}, installment_plan` : `paid_amount, remaining_amount, ${nameCol}`
-  const { data: row, error } = await supabase.from(table).select(selectCols).eq("id", id).single() as { data: any; error: any }
-  if (error || !row) throw error || new Error("Kayıt bulunamadı")
-  const currentRemaining = Number(row.remaining_amount) || 0
-  if (currentRemaining <= 0) throw new Error("Bu kayıtta tahsil edilecek bakiye yok.")
-  const collected = Math.min(currentRemaining, amount && amount > 0 ? amount : currentRemaining)
-  const newPaid = (Number(row.paid_amount) || 0) + collected
-  const newRemaining = Math.round((currentRemaining - collected) * 100) / 100
-
-  const updatePayload: Record<string, unknown> = { paid_amount: newPaid, remaining_amount: newRemaining }
-  // Taksitli satışta tahsilat en eski taksitten başlayarak taksitlere dağıtılır
-  if (kind === "sale" && Array.isArray(row.installment_plan) && row.installment_plan.length > 0) {
-    updatePayload.installment_plan = allocateInstallments(row.installment_plan, collected)
-  }
-  const { error: upErr } = await supabase.from(table).update(updatePayload).eq("id", id)
-  if (upErr) throw upErr
-
-  const sourceType = kind === "sale" ? "sale" : "device"
-  const debtUpdate = newRemaining <= 0
-    ? { status: "Tamamlandı", paid_amount: 0, remaining_amount: 0 }
-    : { total_amount: newRemaining, remaining_amount: newRemaining, status: "Beklemede" }
-  if (newRemaining <= 0) {
-    const { data: debtRows } = await supabase.from("debts").select("id, total_amount").eq("source_type", sourceType).eq("source_id", id)
-    for (const d of debtRows || []) {
-      await supabase.from("debts").update({ status: "Tamamlandı", paid_amount: d.total_amount, remaining_amount: 0 }).eq("id", d.id)
-    }
-  } else {
-    await supabase.from("debts").update(debtUpdate).eq("source_type", sourceType).eq("source_id", id)
-  }
-
-  try {
-    await createTransaction({
-      type: "income",
-      category: "Borç Tahsilatı",
-      amount: collected,
-      description: `💰 ${kind === "sale" ? "Satış" : "Tamir"} tahsilatı: ${row[nameCol] || ""}`,
-      date: localDateStr(),
-      customer: row[nameCol] || "",
-      source: kind,
-      sourceId: id,
-    })
-  } catch (e) {
-    console.error("Tahsilat kasaya yazılamadı:", e)
-  }
-  logActivity("Müşteriler", "updated", `${row[nameCol] || ""} — ${collected.toLocaleString("tr-TR")} TL tahsil edildi`)
-  return { paid: newPaid, remaining: newRemaining, collected }
+  const table=kind==="sale"?"sales":"devices"
+  const {data,error}=await supabase.from(table).select("paid_amount,remaining_amount").eq("id",id).single()
+  if(error||!data)throw error||Error("Kayıt bulunamadı.")
+  const result=await atomicCustomerRow(kind,id,amount)
+  return {paid:Math.round((Number(data.paid_amount)+result.collected)*100)/100,remaining:result.remaining,collected:result.collected}
 }
 
-const rnd2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100
-
-// Satış veya tamirin kalan bakiyesinden İNDİRİM düşer (para alınmaz, kasaya yazılmaz): satışın/tamirin toplam tutarı ve
-// iskontosu güncellenir, bağlı borç kaydı senkronlanır. Böylece ciro/kâr hesabı indirimli tutardan yapılır.
 export async function discountBalance(kind: "sale" | "repair", id: string, amount: number): Promise<{ remaining: number; discounted: number }> {
-  const table = kind === "sale" ? "sales" : "devices"
-  const selectCols = kind === "sale"
-    ? "total_price, discount, paid_amount, remaining_amount, customer_name, installment_plan"
-    : "cost, discount, paid_amount, remaining_amount, customer_name"
-  const { data: row, error } = await supabase.from(table).select(selectCols).eq("id", id).single() as { data: any; error: any }
-  if (error || !row) throw error || new Error("Kayıt bulunamadı")
-  const currentRemaining = Number(row.remaining_amount) || 0
-  if (currentRemaining <= 0) throw new Error("Bu kayıtta indirim yapılacak bakiye yok.")
-  const d = rnd2(Math.min(currentRemaining, Math.max(0, amount)))
-  if (!(d > 0)) throw new Error("İndirim tutarı geçersiz.")
-  const newRemaining = rnd2(currentRemaining - d)
-  const payload: Record<string, unknown> = { remaining_amount: newRemaining, discount: rnd2((Number(row.discount) || 0) + d) }
-  if (kind === "sale") {
-    const newTotal = rnd2((Number(row.total_price) || 0) - d)
-    payload.total_price = newTotal
-    payload.unit_price = newTotal
-    if (Array.isArray(row.installment_plan) && row.installment_plan.length > 0) payload.installment_plan = allocateInstallments(row.installment_plan, d)
-  } else {
-    payload.cost = rnd2((Number(row.cost) || 0) - d)
-  }
-  const { error: upErr } = await supabase.from(table).update(payload).eq("id", id)
-  if (upErr) throw upErr
-  const sourceType = kind === "sale" ? "sale" : "device"
-  if (newRemaining <= 0) {
-    const { data: debtRows } = await supabase.from("debts").select("id, total_amount").eq("source_type", sourceType).eq("source_id", id)
-    for (const dr of debtRows || []) await supabase.from("debts").update({ status: "Tamamlandı", paid_amount: dr.total_amount, remaining_amount: 0 }).eq("id", dr.id)
-  } else {
-    await supabase.from("debts").update({ total_amount: newRemaining, remaining_amount: newRemaining, status: "Beklemede" }).eq("source_type", sourceType).eq("source_id", id)
-  }
-  logActivity("Müşteriler", "updated", `${row.customer_name || ""} — ${d.toLocaleString("tr-TR")} TL indirim yapıldı (${kind === "sale" ? "satış" : "tamir"})`)
-  return { remaining: newRemaining, discounted: d }
+  const result=await atomicCustomerRow(kind,id,0,amount)
+  return {remaining:result.remaining,discounted:result.discounted}
 }
 
-// Satış/tamire bağlı olmayan (elle eklenmiş) borcun bir kısmını tahsil eder ve kasaya gelir yazar.
-export async function collectManualDebt(debtId: string, amount: number, customerName = ""): Promise<{ remaining: number; collected: number }> {
-  const { data: d, error } = await supabase.from("debts").select("total_amount, paid_amount, remaining_amount, description").eq("id", debtId).single()
-  if (error || !d) throw error || new Error("Borç kaydı bulunamadı")
-  const remaining = Number(d.remaining_amount) || 0
-  const collected = rnd2(Math.min(remaining, Math.max(0, amount)))
-  if (!(collected > 0)) throw new Error("Tahsil edilecek bakiye yok.")
-  const newRemaining = rnd2(remaining - collected)
-  const upd = newRemaining <= 0
-    ? { status: "Tamamlandı", paid_amount: Number(d.total_amount) || 0, remaining_amount: 0 }
-    : { paid_amount: rnd2((Number(d.paid_amount) || 0) + collected), remaining_amount: newRemaining }
-  const { error: upErr } = await supabase.from("debts").update(upd).eq("id", debtId)
-  if (upErr) throw upErr
-  try {
-    await createTransaction({ type: "income", category: "Borç Tahsilatı", amount: collected, description: `💰 Borç tahsilatı: ${customerName} - ${d.description || ""}`.trim(), date: localDateStr(), customer: customerName, source: "manual" })
-  } catch (e) {
-    console.error("Tahsilat kasaya yazılamadı:", e)
-  }
-  return { remaining: newRemaining, collected }
+export async function collectManualDebt(debtId: string, amount: number, _customerName = ""): Promise<{ remaining: number; collected: number }> {
+  const result=await atomicCustomerRow("manual",debtId,amount)
+  return {remaining:result.remaining,collected:result.collected}
 }
 
-// Elle eklenmiş borçtan indirim düşer (para alınmaz).
 export async function discountManualDebt(debtId: string, amount: number): Promise<{ remaining: number; discounted: number }> {
-  const { data: d, error } = await supabase.from("debts").select("total_amount, paid_amount, remaining_amount").eq("id", debtId).single()
-  if (error || !d) throw error || new Error("Borç kaydı bulunamadı")
-  const remaining = Number(d.remaining_amount) || 0
-  const disc = rnd2(Math.min(remaining, Math.max(0, amount)))
-  if (!(disc > 0)) throw new Error("İndirim yapılacak bakiye yok.")
-  const newRemaining = rnd2(remaining - disc)
-  const upd = newRemaining <= 0
-    ? { status: "Tamamlandı", total_amount: rnd2((Number(d.total_amount) || 0) - disc), remaining_amount: 0 }
-    : { total_amount: rnd2((Number(d.total_amount) || 0) - disc), remaining_amount: newRemaining }
-  const { error: upErr } = await supabase.from("debts").update(upd).eq("id", debtId)
-  if (upErr) throw upErr
-  return { remaining: newRemaining, discounted: disc }
+  const result=await atomicCustomerRow("manual",debtId,0,amount)
+  return {remaining:result.remaining,discounted:result.discounted}
 }
 
-// Mükerrer müşteri birleştirme: "kaynak" müşterinin tüm satış, tamir, borç, randevu,
-// garanti ve kasa kayıtları "hedef" müşteriye taşınır, sonra kaynak müşteri silinir.
 export async function mergeCustomers(sourceId: string, targetId: string): Promise<{ moved: number }> {
   if (sourceId === targetId) throw new Error("Aynı müşteri seçildi.")
   const { data: src, error: e1 } = await supabase.from("customers").select("*").eq("id", sourceId).single()
@@ -522,8 +382,5 @@ export async function ensureRepairCustomer(
 
 // RC8: yeni, tek borca yönelik yönetici tahsilatı. Eski akışlar ayrı kalır.
 export async function collectBalanceRc8(kind: "sale" | "repair", id: string, amount: number): Promise<{ paid: number; remaining: number; collected: number }> {
-  if (!Number.isFinite(amount) || amount <= 0 || Math.abs(amount * 100 - Math.round(amount * 100)) > 0.000001) throw new Error("Geçerli tahsilat tutarı girin.")
-  const { data, error } = await supabase.rpc("collect_rc8", { p_id: crypto.randomUUID(), p_kind: kind, p_source: id, p_amount: amount, p_date: localDateStr() })
-  if (error) throw error
-  return data as { paid: number; remaining: number; collected: number }
+  return collectBalance(kind,id,amount)
 }

@@ -2,14 +2,10 @@
 // Kasaya yalnızca GERÇEK ödenen yazılır; indirim satış/tamir/alış kaydının tutarını düşürür ve ayrıca
 // settlement_discounts tablosunda izlenir (SQL: supabase-fixes-v12-migration.sql).
 import { supabase } from "@/lib/supabase"
-import { logActivity } from "@/lib/activityLog"
-import { localDateStr } from "@/lib/dates"
-import { planSettlement, r2, OpenItem, SettlementPlan } from "@/lib/settlementMath"
-import { collectBalance, discountBalance, collectManualDebt, discountManualDebt } from "@/lib/customers"
+import { r2, OpenItem, SettlementPlan } from "@/lib/settlementMath"
+import { atomicCustomerSettlement } from "@/lib/customerSettlementRc10"
 import { atomicSupplierSettlement } from "@/lib/supplierSettlementRc8"
 import { isSettlementAmount } from "@/lib/settlementAmountRc8"
-import { fetchSales } from "@/lib/sales"
-import { fetchRepairs } from "@/lib/repairs"
 
 export interface SettlementDiscount {
   id: string
@@ -39,25 +35,6 @@ export async function fetchSettlementDiscounts(): Promise<SettlementDiscount[]> 
   const { data, error } = await supabase.from("settlement_discounts").select("*").order("date", { ascending: false }).limit(2000)
   if (error) throw error
   return (data || []).map(discountFromRow)
-}
-
-function currentUserName(): string {
-  try {
-    const raw = typeof window !== "undefined" ? localStorage.getItem("yt_user") : null
-    return raw ? JSON.parse(raw).name || "" : ""
-  } catch {
-    return ""
-  }
-}
-
-async function recordDiscount(kind: "customer" | "supplier", partyName: string, amount: number, note: string, ref: string): Promise<string | null> {
-  if (!(amount > 0)) return null
-  const { error } = await supabase.from("settlement_discounts").insert({ kind, party_name: partyName, amount: r2(amount), note, ref, date: localDateStr(), created_by: currentUserName() })
-  if (error) {
-    console.error("İndirim kaydı yazılamadı:", error)
-    return "İndirim uygulandı ancak indirim kaydı yazılamadı (SQL v12 çalıştırıldı mı?)."
-  }
-  return null
 }
 
 // ---------- Müşteri ----------
@@ -106,36 +83,34 @@ export function computeCustomerOpenItems(customers: CustomerLike[], sales: SaleL
 }
 
 export async function loadCustomerOpenItems(customers: CustomerLike[]): Promise<Map<string, CustomerOpenItem[]>> {
-  const [sales, repairs] = await Promise.all([fetchSales(), fetchRepairs()])
-  return computeCustomerOpenItems(customers, sales as any, repairs as any)
+  const {data,error}=await supabase.rpc("customer_preview_rc10")
+  if(error) throw error
+  if(!Array.isArray(data)) throw Error("Borç listesi doğrulanamadı.")
+  const map=new Map<string,CustomerOpenItem[]>(customers.map(c=>[c.id,[]]))
+  const known=new Set<string>()
+  const kinds={sale:"Satış",repair:"Tamir",manual:"Elle borç"} as const
+  for(const row of data) {
+    const kind=row.kind as keyof typeof kinds
+    if(!Object.prototype.hasOwnProperty.call(kinds,kind) || typeof row.id!=="string" || !map.has(row.customer) || !isSettlementAmount(Number(row.remaining)) || Number(row.remaining)<=0) throw Error("Borç satırı doğrulanamadı.")
+    const id=kind+":"+row.id
+    if(known.has(id)) throw Error("Bir borç birden fazla müşteriyle eşleşiyor.")
+    known.add(id)
+    map.get(row.customer)!.push({id,kind,sourceId:row.id,remaining:Number(row.remaining),label:kinds[kind],date:row.date||""})
+  }
+  return map
 }
 
 export async function settleCustomerDebts(
   customer: CustomerLike,
-  allCustomers: CustomerLike[],
+  items: CustomerOpenItem[],
+  debt: number,
   pay: number,
   discount: number,
   note = ""
-): Promise<{ plan: SettlementPlan; warning?: string }> {
-  if (![pay, discount].every(isSettlementAmount)) throw Error("Tutar en fazla iki ondalıklı ve negatif olmayan sayı olmalı.")
-  const items = (await loadCustomerOpenItems(allCustomers)).get(customer.id) || []
-  const plan = planSettlement(items, pay, discount)
-  const byId = new Map(items.map((d) => [d.id, d]))
-  for (const a of plan.pays) {
-    const d = byId.get(a.id)!
-    if (d.kind === "sale") await collectBalance("sale", d.sourceId, a.amount)
-    else if (d.kind === "repair") await collectBalance("repair", d.sourceId, a.amount)
-    else await collectManualDebt(d.sourceId, a.amount, customer.name)
-  }
-  for (const a of plan.discounts) {
-    const d = byId.get(a.id)!
-    if (d.kind === "sale") await discountBalance("sale", d.sourceId, a.amount)
-    else if (d.kind === "repair") await discountBalance("repair", d.sourceId, a.amount)
-    else await discountManualDebt(d.sourceId, a.amount)
-  }
-  const warning = (await recordDiscount("customer", customer.name, plan.discountTotal, note, "")) || undefined
-  logActivity("Müşteriler", "updated", `${customer.name} — borç kapatma: ${plan.payTotal} TL tahsil, ${plan.discountTotal} TL indirim, kalan ${plan.remainingAfter} TL`)
-  return { plan, warning }
+) {
+  // The snapshot must be the one visible to the user, not a refreshed list after confirmation.
+  return atomicCustomerSettlement({customer:customer.id,debt,pay,discount,note,
+    items:items.map(i=>({kind:i.kind,id:i.sourceId,remaining:i.remaining}))})
 }
 
 // ---------- Tedarikçi ----------
