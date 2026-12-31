@@ -2,6 +2,7 @@
 
 import { appendPresetPreservingText, dailyRepairSummary } from "@/lib/repairSummary"
 import { appConfirm } from "@/lib/appDialogs"
+import { supabase } from "@/lib/supabase"
 import { PartOrderDialog } from "@/components/repairs/PartOrderDialog"
 import { findWarrantyReturn } from "@/lib/repairWarranty"
 import { isSparePart } from "@/lib/productKinds"
@@ -15,7 +16,7 @@ import { Toast, useToast } from "@/components/toast"
 import { usePageAccess } from "@/hooks/usePageAccess"
 import { useIsManager } from "@/hooks/useIsManager"
 import { Repair, RepairPart, fetchRepairs, createRepair, updateRepair, deleteRepair, changeRepairParts, cancelUnpaidRepairRc9, cancelPaidRepairRc14 } from "@/lib/repairs"
-import { repairFeeError, parseRepairFee, repairDiscountError, parseRepairDiscount, repairDiscountLimit } from "@/lib/repairFee"
+import { repairFeeError, parseRepairFee, parseRepairDiscount } from "@/lib/repairFee"
 import { partFeeChange, savedPartValue, roundMoney } from "@/lib/repairPartPricing"
 import { InventoryItem, fetchSelectableInventory } from "@/lib/inventory"
 import { fetchStaff, StaffMember } from "@/lib/staff"
@@ -137,7 +138,24 @@ function RepairsPageContent() {
   const [partOrderRepair, setPartOrderRepair] = useState<Repair | null>(null) // parça siparişi penceresi
   const [repairWarrantyDays, setRepairWarrantyDays] = useState(90) // tamir garantisi (gün): bu süre içinde tekrar gelen cihaz "garanti dönüşü"
   const [discount, setDiscount] = useState("")
-  const maxDiscountPercent = 5
+  const [serverDiscountLimit, setServerDiscountLimit] = useState<number | null>(null)
+  useEffect(() => {
+    let active = true
+    supabase.from("sale_discount_policy_v88").select("max_percent").eq("id", 1).single().then(({ data, error }) => {
+      const value = Number(data?.max_percent)
+      if (active && !error && data && Number.isFinite(value) && value >= 0 && value <= 100) setServerDiscountLimit(value)
+    })
+    return () => { active = false }
+  }, [])
+  const maxDiscountPercent = serverDiscountLimit ?? 0
+  const repairDiscountLimit = (gross: number) => Math.floor(Math.round(gross * 100) * Math.round(maxDiscountPercent * 100) / 10000) / 100
+  const repairDiscountError = (raw: string, gross: number | null): string | null => {
+    const value = parseRepairDiscount(raw)
+    if (value === null) return "Geçerli, negatif olmayan ve en fazla iki ondalıklı iskonto giriniz."
+    if (gross === null) return "Önce geçerli servis ücreti giriniz."
+    if (serverDiscountLimit === null) return "Sunucu iskonto sınırı okunamadı. Sayfayı yenileyin."
+    return value > repairDiscountLimit(gross) ? "İskonto maksimum %" + maxDiscountPercent + " sınırını aşıyor." : null
+  }
   const discountValue = parseRepairDiscount(discount)
   const discountError = repairDiscountError(discount, feeValue)
   const [paymentType, setPaymentType] = useState<string>("unpaid")
