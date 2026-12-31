@@ -78,6 +78,8 @@ export default function SettingsPage() {
   const [company, setCompany] = useState<CompanySettings>(getInitialCompany())
   const [waTemplates, setWaTemplates] = useState<WhatsAppTemplates>(DEFAULT_WA_TEMPLATES)
   const [saved, setSaved] = useState(false)
+  const [serverDiscount, setServerDiscount] = useState<number | null>(null)
+  const [savingCompany, setSavingCompany] = useState(false)
   const [isPasswordOpen, setIsPasswordOpen] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
 
@@ -106,12 +108,30 @@ export default function SettingsPage() {
     setIsLoaded(true)
   }, [])
 
+  // İskonto için sunucu tek yetkili kaynaktır.
+  useEffect(() => {
+    let active = true
+    async function loadDiscount() {
+      const { data, error } = await supabase.from("sale_discount_policy_v88").select("max_percent").eq("id", 1).single()
+      if (!active) return
+      const value = Number(data?.max_percent)
+      if (error || !data || !Number.isFinite(value) || value < 0 || value > 100) {
+        showToast("Sunucu iskonto ayarı okunamadı. Sayfayı yenileyin.", "error")
+        return
+      }
+      setServerDiscount(value)
+      setCompany(prev => ({ ...prev, maxDiscountPercent: value }))
+    }
+    void loadDiscount()
+    return () => { active = false }
+  }, [])
+
   // localStorage'a kaydet
   useEffect(() => {
-    if (isLoaded) {
-      localStorage.setItem("yt_company", JSON.stringify(company))
+    if (isLoaded && serverDiscount !== null) {
+      localStorage.setItem("yt_company", JSON.stringify({ ...company, maxDiscountPercent: serverDiscount }))
     }
-  }, [company, isLoaded])
+  }, [company, isLoaded, serverDiscount])
 
 
   // Stok uyarısı grup ayarını envanterdeki TÜM ürünlere uygular (uyarı açık gruplarda min. adet, kapalı gruplarda 0)
@@ -147,13 +167,36 @@ export default function SettingsPage() {
     fetchStockAlertOverrides().then((l) => setOverrideCount(l.length)).catch(() => undefined)
   }, [])
 
-  const handleSaveCompany = () => {
-    localStorage.setItem("yt_company", JSON.stringify(company))
-    pushCompanySettings(company).then((ok) => {
-      if (!ok) showToast("Ayarlar bu cihaza kaydedildi ancak sunucuya yazılamadı (v3 SQL çalıştırıldı mı?).", "error")
-    })
-    setSaved(true)
-    setTimeout(() => setSaved(false), 3000)
+  const handleSaveCompany = async () => {
+    if (savingCompany || serverDiscount === null) return
+    const value = company.maxDiscountPercent
+    if (!Number.isFinite(value) || value < 0 || value > 100 || Math.abs(value * 100 - Math.round(value * 100)) > 1e-7) {
+      showToast("İskonto oranı 0–100 arasında ve en fazla iki ondalıklı olmalı.", "error")
+      return
+    }
+    setSavingCompany(true)
+    setSaved(false)
+    try {
+      if (value !== serverDiscount) {
+        const { data, error } = await supabase.rpc("set_discount_limit_v103", { p_max_percent: value })
+        if (error) throw error
+        if (Number(data) !== value) throw new Error("Sunucu iskonto ayarını doğrulamadı.")
+        setServerDiscount(value)
+      }
+      localStorage.setItem("yt_company", JSON.stringify(company))
+      const ok = await pushCompanySettings(company)
+      if (!ok) {
+        showToast("İskonto sınırı sunucuda doğrulandı; diğer şirket ayarları eşitlenemedi.", "error")
+        return
+      }
+      setSaved(true)
+      setTimeout(() => setSaved(false), 3000)
+    } catch (e) {
+      console.error(e)
+      showToast("Ayarlar kaydedilemedi. Bağlantıyı kontrol edin.", "error")
+    } finally {
+      setSavingCompany(false)
+    }
   }
 
   const handleChangePassword = async () => {
@@ -199,7 +242,7 @@ export default function SettingsPage() {
             <h1 className="text-3xl font-bold text-white">⚙️ Ayarlar</h1>
             <p className="text-slate-400 mt-1">Sistem ve şirket ayarlarını yönetin</p>
           </div>
-          <Button onClick={handleSaveCompany} className="bg-blue-600 hover:bg-blue-700">
+          <Button onClick={handleSaveCompany} disabled={savingCompany || serverDiscount === null} className="bg-blue-600 hover:bg-blue-700">
             <Save className="mr-2 h-4 w-4" />
             Kaydet
           </Button>
@@ -308,11 +351,13 @@ export default function SettingsPage() {
                     type="number"
                     min={0}
                     max={100}
+                    step="0.01"
+                    disabled={serverDiscount === null || savingCompany}
                     value={company.maxDiscountPercent}
                     onChange={(e) => setCompany({ ...company, maxDiscountPercent: Number(e.target.value) })}
                     className="bg-slate-700 border-slate-600 text-white"
                   />
-                  <p className="text-xs text-slate-500">Teknik Servis ve Satışlar'da bu oranı aşan indirim yapılamaz — sizi zarara sokacak indirimleri otomatik engeller.</p>
+                  <p className="text-xs text-slate-500">Teknik Servis ve Satışlar için sunucuda saklanan ortak sınır. %100 tam indirime izin verir.</p>
                 </div>
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-slate-300">Minimum Kâr Oranı (%) — maliyet üzerine</label>
