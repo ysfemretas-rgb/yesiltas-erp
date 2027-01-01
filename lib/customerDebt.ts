@@ -57,6 +57,30 @@ export function computeCustomerDebts(customers: CustomerLike[], repairs: Rec[], 
   return result
 }
 
+// Gün hesabı takvim günleriyle yapılır; hatalı/eksik tarih 0 gün olarak gösterilmez.
+function debtDate(value: string | undefined): string | null {
+  if (!value) return null
+  const raw = value.trim()
+  if (!raw) return null
+  let day = raw
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    if (!/^\d{4}-\d{2}-\d{2}T/.test(raw)) return null
+    const parsed = new Date(raw)
+    if (!Number.isFinite(parsed.getTime())) return null
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit"
+    }).formatToParts(parsed)
+    const part = (type: string) => parts.find(p => p.type === type)?.value
+    day = `${part("year")}-${part("month")}-${part("day")}`
+  }
+  const t = Date.parse(day + "T00:00:00Z")
+  return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === day ? day : null
+}
+
+export function debtAgeLabel(info: { oldestDate: string | null; ageDays: number }): string {
+  return info.oldestDate === null ? "Borç tarihi kayıtlı değil" : `⏰ ${info.ageDays} gündür ödenmedi`
+}
+
 // Müşterinin açık borcu ve en eski açık borcun tarihi/yaşı (satışta risk uyarısı için).
 // today: "YYYY-MM-DD" (test edilebilirlik için dışarıdan verilir)
 export function openDebtInfo(
@@ -87,7 +111,11 @@ export function openDebtInfo(
       if (d.amount > 0 && d.date) dates.push(d.date)
     }
   })
-  const oldest = dates.length ? [...dates].sort()[0] : null
-  const ageDays = oldest ? Math.max(0, Math.floor((new Date(`${today}T12:00:00`).getTime() - new Date(`${oldest}T12:00:00`).getTime()) / 86400000)) : 0
+  const validToday = debtDate(today)
+  const validDates = dates.map(debtDate).filter((d): d is string => d !== null && validToday !== null && d <= validToday)
+  const oldest = validDates.sort()[0] ?? null
+  const ageDays = oldest && validToday
+    ? Math.floor((Date.parse(validToday + "T00:00:00Z") - Date.parse(oldest + "T00:00:00Z")) / 86400000)
+    : 0
   return { debt: Math.round(debt * 100) / 100, oldestDate: oldest, ageDays }
 }
