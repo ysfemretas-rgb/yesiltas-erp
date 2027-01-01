@@ -17,7 +17,7 @@ import { fetchAppointments } from "@/lib/appointments"
 import { fetchCustomers } from "@/lib/customers"
 import { fetchRepairs, updateRepair, Repair } from "@/lib/repairs"
 import { fetchSales } from "@/lib/sales"
-import { computeCustomerDebts } from "@/lib/customerDebt"
+import { computeCustomerDebts, openDebtInfo, debtAgeLabel } from "@/lib/customerDebt"
 import { fetchTasks, updateTask } from "@/lib/tasks"
 
 interface ReminderItem {
@@ -145,15 +145,7 @@ export default function TodayPage() {
           id: `d-${c.id}`,
           group: "debt",
           title: c.name,
-          subtitle: (() => {
-            const unpaid = (c.debts || []).filter((d: any) => d.status === "unpaid" && d.date)
-            if (unpaid.length > 0) {
-              const oldest = unpaid.reduce((min: string, d: any) => (d.date < min ? d.date : min), unpaid[0].date)
-              const days = Math.floor((Date.now() - new Date(oldest).getTime()) / 86400000)
-              if (days >= 30) return `${totalDebt.toLocaleString("tr-TR")} TL borcu var — ⏰ ${days} gündür ödenmedi`
-            }
-            return `${totalDebt.toLocaleString("tr-TR")} TL borcu var`
-          })(),
+          subtitle: `${totalDebt.toLocaleString("tr-TR")} TL borcu var — ${debtAgeLabel(openDebtInfo(c, repairsData as any, sales as any, customers, localDateStr()))}`,
           phone,
           message: `\uD83D\uDC4B Merhaba ${c.name},\n\n\uD83D\uDCB0 *Yeşiltaş Teknoloji*'den ödeme hatırlatmasıdır.\n\nHesabınızda ${totalDebt.toLocaleString("tr-TR")} TL bakiye bulunmaktadır.\n\n${paymentLine}\n\nTeşekkür ederiz.\n\n\uD83C\uDFEA Yeşiltaş Teknoloji`,
         })
