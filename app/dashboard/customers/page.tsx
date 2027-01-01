@@ -8,6 +8,7 @@ import { SettleDialog } from "@/components/finance/SettleDialog"
 import { StatListDialog, StatRow } from "@/components/StatListDialog"
 import { openWhatsApp } from "@/lib/whatsapp"
 import { localDateStr } from "@/lib/dates"
+import { openDebtInfo, debtAgeLabel } from "@/lib/customerDebt"
 import { Toast, useToast } from "@/components/toast"
 import { usePageAccess } from "@/hooks/usePageAccess"
 import { useIsManager } from "@/hooks/useIsManager"
@@ -320,28 +321,23 @@ export default function CustomersPage() {
 
   // Borç yaşlandırma: borçlu müşteriler, en eski açık borcun yaşına göre
   const exportDebtAging = () => {
-    const today = new Date()
+    const today = localDateStr()
     const rows = customers
       .map(c => {
         const debt = customerDebts.get(c.id) || 0
-        const dates: string[] = []
-        repairs.filter(r => belongsTo(c, r) && r.paymentType !== "gift" && (r.remaining || 0) > 0 && r.createdAt).forEach(r => dates.push(r.createdAt))
-        activeSales(sales).filter(s => belongsTo(c, s) && s.paymentMethod !== "gift" && (s.remaining || 0) > 0 && s.date).forEach(s => dates.push(s.date))
-        manualDebtsOf(c).filter(d => d.status === "unpaid" && d.date).forEach(d => dates.push(d.date))
-        const oldest = dates.sort()[0]
-        const days = oldest ? Math.max(0, Math.floor((today.getTime() - new Date(oldest).getTime()) / 86400000)) : 0
-        return { c, debt, oldest, days }
+        const info = openDebtInfo(c, repairs, sales, customers, today)
+        return { c, debt, oldest: info.oldestDate, days: info.oldestDate ? info.ageDays : null }
       })
       .filter(x => x.debt > 0)
-      .sort((a, b) => b.days - a.days)
+      .sort((a, b) => (b.days ?? -1) - (a.days ?? -1))
       .map(({ c, debt, oldest, days }) => ({
         "Müşteri Kodu": c.customerCode,
         "Ad Soyad": c.name,
         "Telefon": c.phone || c.phone1 || "",
         "Toplam Borç (TL)": debt,
         "En Eski Borç Tarihi": oldest || "",
-        "Gün": days,
-        "Yaş Grubu": days >= 90 ? "90+ gün" : days >= 60 ? "60-89 gün" : days >= 30 ? "30-59 gün" : "0-29 gün",
+        "Gün": days ?? "Tarih kayıtlı değil",
+        "Yaş Grubu": days === null ? "Tarih kayıtlı değil" : days >= 90 ? "90+ gün" : days >= 60 ? "60-89 gün" : days >= 30 ? "30-59 gün" : "0-29 gün",
       }))
     exportToExcel("borc-yaslandirma", "Borç Yaşlandırma", rows)
   }
@@ -626,14 +622,9 @@ export default function CustomersPage() {
     }
   }
 
-  // En eski ödenmemiş borcun kaç gündür beklediğini hesaplar (vade takibi için).
-  const getOldestUnpaidDebtAge = (customer: Customer): number | null => {
-    const unpaid = (customer.debts || []).filter(d => d.status === "unpaid" && d.date)
-    if (unpaid.length === 0) return null
-    const oldest = unpaid.reduce((min, d) => (d.date < min ? d.date : min), unpaid[0].date)
-    const diff = Math.floor((Date.now() - new Date(oldest).getTime()) / 86400000)
-    return diff >= 0 ? diff : null
-  }
+  // Kart ve Bugün hatırlatması aynı açık borç kaynaklarını kullanır.
+  const getOldestUnpaidDebtAge = (customer: Customer) =>
+    openDebtInfo(customer, repairs, sales, customers, localDateStr())
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(amount || 0)
@@ -965,11 +956,13 @@ export default function CustomersPage() {
                         <CreditCard className="h-3 w-3 text-red-400" />
                         <span className="text-red-400 font-medium text-sm">Borç: {formatCurrency(debt)}</span>
                         {(() => {
-                          const days = getOldestUnpaidDebtAge(customer)
-                          if (days === null) return null
-                          if (days >= 60) return <span className="text-xs px-1.5 py-0.5 rounded bg-red-900/50 text-red-300 border border-red-700">⏰ {days} gündür ödenmedi</span>
-                          if (days >= 30) return <span className="text-xs px-1.5 py-0.5 rounded bg-amber-900/50 text-amber-300 border border-amber-700">⏰ {days} gündür ödenmedi</span>
-                          return <span className="text-xs text-slate-500">{days} gün önce</span>
+                          const info = getOldestUnpaidDebtAge(customer)
+                          const days = info.ageDays
+                          const label = debtAgeLabel(info)
+                          if (info.oldestDate === null) return <span className="text-xs text-slate-400">{label}</span>
+                          if (days >= 60) return <span className="text-xs px-1.5 py-0.5 rounded bg-red-900/50 text-red-300 border border-red-700">{label}</span>
+                          if (days >= 30) return <span className="text-xs px-1.5 py-0.5 rounded bg-amber-900/50 text-amber-300 border border-amber-700">{label}</span>
+                          return <span className="text-xs text-slate-400">{label}</span>
                         })()}
                       </div>
                     )}
